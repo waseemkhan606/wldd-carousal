@@ -19,6 +19,7 @@ import { editedTemplates } from "./kitlog";
 import { analyseLookbook } from "./anatomy";
 import { makePlate } from "./plate";
 import { identifyFonts } from "./fontid";
+import { selfCheck } from "./verify";
 import { buildTypeScale, describeTypeScale, applyTypeScale, auditDetails, typeSpecimens } from "./typescale";
 import { polishStamps, enforceClearance, clearStaticText, hygieneExempt, hygieneType, alignRows, symmetricColumn, floorTextSizes, addEdgeBands, harmoniseFurniture, enforceBackdropContrast, liftSlots, dedupeFurniture, nowrapPlaceholders, thickenRuledLines, rulerGrid, usesGrid, ruledLineHeights, snapToRuledGrid, leftAlignStray, anchorLeft, balanceVertical } from "./polish";
 import { verticalLines, diffLines, verticalLineOverride, lineOpacity } from "./decor";
@@ -371,6 +372,17 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
   await fs.writeFile(path.join(kitDir, "autoalign.log"), alignLog.join("\n")).catch(() => {});
   kit = best.kit; rendered = best.rendered;
   manifest = await writeKit(kitDir, spec, kit, fontsCss, promptVersion); // ensure disk == best
+
+  // ---- 3b. self-check: every text line vs the PDF, pixel for pixel; repair what measurably improves, report the rest ----
+  try {
+    progress("verify", "Checking every text line against the PDF");
+    const sc = await selfCheck({ spec, kit, rendered, geoFor, skip: ownerEdited, rerender: async (k) => { const m = await writeKit(kitDir, spec, k, fontsCss, promptVersion); return renderSamples(kitDir, m, spec); } });
+    await fs.writeFile(path.join(kitDir, "selfcheck.json"), JSON.stringify({ score: sc.score, fixes: sc.fixes, lines: sc.checks }, null, 1)).catch(() => {});
+    repairs.push(`self-check: ${Math.round(sc.score * 100)}% of ${sc.checks.length} text lines match the PDF${sc.fixes.length ? `; fixed ${sc.fixes.join(", ")}` : ""}`);
+    if (sc.fixes.length) { kit = sc.kit; const m2 = await writeKit(kitDir, spec, kit, fontsCss, promptVersion); manifest = m2; rendered = await renderSamples(kitDir, m2, spec); best = await evaluate(kit, rendered); }
+    for (const u of sc.unresolved.slice(0, 10)) warnings.push(`Self-check: "${u.text}" in "${u.archetype}" still differs from the PDF (${u.verdict}; match ${u.iou}, ink ×${u.ink}, size ×${u.wr})`);
+    if (sc.unresolved.length > 10) warnings.push(`Self-check: ${sc.unresolved.length - 10} more text line(s) differ from the PDF (see kit/selfcheck.json).`);
+  } catch (e: any) { warnings.push(`Self-check skipped (${String(e.message).slice(0, 100)}).`); }
 
   // ---- 4. vision judge: informational, and the only signal for posts we can't measure ----
   const per: Record<string, ArchReport> = {};

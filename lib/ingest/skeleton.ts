@@ -5,7 +5,7 @@ import type { GLine, GShape, PageGeometry } from "./geometry";
 import type { StyleSpec } from "./spec";
 import { colorVar, fontVar } from "./kit";
 
-export type SBlock = { rotationDeg?: number; weight?: number; lines: GLine[]; x: number; y: number; w: number; h: number; px: number; pitch: number; font?: string; color: string; align: GLine["align"]; tracked: boolean; text: string; upper: boolean };
+export type SBlock = { rotationDeg?: number; weight?: number; lines: GLine[]; x: number; y: number; w: number; h: number; px: number; pitch: number; font?: string; color: string; align: GLine["align"]; tracked: boolean; text: string; upper: boolean; ls?: number };
 export type SkRole = { name: string; kind: string; furniture?: boolean; static?: boolean };
 export type SkBlock = SBlock & { role: SkRole; boxed?: GShape; maxH: number; visible?: string };
 export type Skeleton = { html: string; sample_slots: Record<string, string>; slots: { name: string; kind: string; max_words: number; max_chars: number; optional: boolean }[]; blocks: SkBlock[] };
@@ -53,7 +53,7 @@ export function toBlocks(lines0: GLine[]): SBlock[] {
     const px = r(median(g.map((l) => l.estFontPx)));
     const pitches = g.slice(1).map((l, i) => l.y - g[i].y);
     const text = g.map((l) => l.text).join(" ").replace(/([₹$€£¥])\s+(?=\d)/g, "$1"); // the PDF often carries a stray space after a currency sign
-    return { lines: g, x: x0, y: y0, w: x1 - x0, h: y1 - y0, px, pitch: pitches.length ? median(pitches) : 0, font: g[0].font, weight: g[0].weight, rotationDeg: g[0].rotationDeg, color: g[0].color, align: g[0].align, tracked: !!g[0].tracked, text, upper: /\p{L}{3}/u.test(text) && text === text.toUpperCase() };
+    return { lines: g, x: x0, y: y0, w: x1 - x0, h: y1 - y0, px, pitch: pitches.length ? median(pitches) : 0, font: g[0].font, weight: g[0].weight, rotationDeg: g[0].rotationDeg, color: g[0].color, align: g[0].align, tracked: !!g[0].tracked, ls: (() => { const v = g.map((l) => l.lsPx).filter((x): x is number => typeof x === "number"); return v.length ? median(v) : undefined; })(), text, upper: /\p{L}{3}/u.test(text) && text === text.toUpperCase() };
   });
 }
 
@@ -115,7 +115,7 @@ export function skeletonFor(g: PageGeometry, spec: StyleSpec, bgToken: string, v
     const ink = b.visible ?? b.color; // ink as painted (alpha applied), vs the PDF's nominal colour
     const fit = bestInk(ink, b.color, bgc.hex, spec);
     const colour = fit.alpha < 100 ? `color-mix(in srgb, var(${colorVar(fit.token)}) ${fit.alpha}%, transparent)` : `var(${colorVar(fit.token)})`;
-    return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(Math.max(b.maxH, (b.pitch || b.px * 1.12) * b.lines.length))}px;font-family:var(${fontVar(fr.role)});${b.weight && b.weight !== 400 ? `font-weight:${b.weight};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : ""}`;
+    return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(Math.max(b.maxH, (b.pitch || b.px * 1.12) * b.lines.length))}px;font-family:var(${fontVar(fr.role)});${b.weight && b.weight !== 400 ? `font-weight:${b.weight};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : b.ls && Math.abs(b.ls) > 0.012 * b.px ? `letter-spacing:${b.ls}px;` : ""}`;
   };
   const shapeHtml = g.shapes.filter((s) => !(s.w > 1000 && s.h > 1200)).map((s) => {
     const fc = s.fill ? nearestColor(s.fill, spec) : undefined, sc = s.stroke ? nearestColor(s.stroke, spec) : undefined;
@@ -205,7 +205,7 @@ function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
   const wt = b.weight && fr.weights.length ? fr.weights.reduce((p, q) => (Math.abs(q - b.weight!) < Math.abs(p - b.weight!) ? q : p)) : undefined; // only a weight the brand font really has
   const bottomLimit = 1350 - (typeof spec.layout.margins_px === "number" ? spec.layout.margins_px : spec.layout.margins_px.bottom), hMax = Math.max(pitch * b.lines.length, b.maxH), h = b.rotationDeg ? hMax : Math.max(pitch * b.lines.length, Math.min(hMax, bottomLimit - Math.max(top, 0)));
   const colour = fit.alpha < 100 ? `color-mix(in srgb, var(${colorVar(fit.token)}) ${fit.alpha}%, transparent)` : `var(${colorVar(fit.token)})`;
-  return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(h)}px;font-family:var(${fontVar(fr.role)});${wt && wt !== 400 ? `font-weight:${wt};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : ""}${b.rotationDeg ? `transform:rotate(${b.rotationDeg}deg);white-space:nowrap;` : ""}`;
+  return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(h)}px;font-family:var(${fontVar(fr.role)});${wt && wt !== 400 ? `font-weight:${wt};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : b.ls && Math.abs(b.ls) > 0.012 * b.px ? `letter-spacing:${b.ls}px;` : ""}${b.rotationDeg ? `transform:rotate(${b.rotationDeg}deg);white-space:nowrap;` : ""}`;
 }
 
 const corner = (position: string) => ({ right: /right/i.test(position), bottom: /bottom|foot/i.test(position) });
