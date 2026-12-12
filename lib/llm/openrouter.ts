@@ -18,7 +18,8 @@ export async function openrouterCall(c: ProviderCall): Promise<RawResult> {
       body: JSON.stringify({
         model: c.model, messages: msgs, usage: { include: true }, temperature: 0.4,
         max_tokens: c.maxOutTokens,
-        ...(c.thinking ? { reasoning: { max_tokens: c.thinking } } : {}),
+        // Gemini 3.x reasons by default and the thinking shares max_tokens with the answer: unbounded, it can eat the whole budget and leave no JSON (empty response). Keep it short unless a call asks for more.
+        ...(c.thinking ? { reasoning: { max_tokens: c.thinking } } : /^google\/gemini-[34]/.test(c.model) ? { reasoning: { effort: "low" } } : {}),
         response_format: { type: "json_schema", json_schema: { name: "result", strict: false, schema: /^anthropic\//.test(c.model) ? anthropicSafe(c.jsonSchema) : c.jsonSchema } },
       }),
       signal: AbortSignal.timeout(c.timeoutMs),
@@ -30,8 +31,13 @@ export async function openrouterCall(c: ProviderCall): Promise<RawResult> {
   let j: any;
   try { j = await res.json(); } catch (e: any) { throw new ProviderError(e.name === "TimeoutError" || e.name === "AbortError" ? "timeout" : "network", `OpenRouter: ${e.message}`); }
   if (j.error) throw new ProviderError(j.error.code === 429 ? "rate_limit" : "server", `OpenRouter: ${String(j.error.message).slice(0, 200)}`, j.error.code);
-  const text = j.choices?.[0]?.message?.content;
-  if (typeof text !== "string") throw new ProviderError("server", "OpenRouter: empty response");
+  const msg = j.choices?.[0]?.message;
+  const text = typeof msg?.content === "string" ? msg.content : Array.isArray(msg?.content) ? msg.content.map((p: any) => p?.text ?? "").join("") : undefined;
+  if (typeof text !== "string" || !text.trim()) {
+    const ch = j.choices?.[0], why = [ch?.finish_reason && `finish_reason=${ch.finish_reason}`, ch?.native_finish_reason && `native=${ch.native_finish_reason}`, msg?.refusal && `refusal=${String(msg.refusal).slice(0, 80)}`, j.usage?.completion_tokens != null && `completion_tokens=${j.usage.completion_tokens}`, j.usage?.completion_tokens_details?.reasoning_tokens != null && `reasoning_tokens=${j.usage.completion_tokens_details.reasoning_tokens}`].filter(Boolean).join(", ");
+    console.error("[openrouter] empty response", c.model, why);
+    throw new ProviderError("server", `OpenRouter: empty response (${why || "no detail"})`);
+  }
   const u = j.usage ?? {};
   return {
     text, inTokens: u.prompt_tokens ?? 0, outTokens: u.completion_tokens ?? 0,
