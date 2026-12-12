@@ -1,0 +1,43 @@
+// Background plate: the sample post exactly as the PDF draws it (paper texture, ruled lines, margin rule, stamp frames, boxes,
+// logo, gradients), with only the TEXT erased. The templates then redraw the text live on top, so everything that is not copy is
+// replicated pixel for pixel instead of being re-described by a model. Text lives in the PDF as vector outlines, so it cannot be
+// filtered out of the file: inside every measured text line box, the pixels painted in that line's ink colour (plus a 2px halo for
+// anti-aliasing) are replaced by the nearest clean pixel on the same row, which keeps ruled lines, textures and frames intact.
+import sharp from "sharp";
+import type { PageGeometry } from "./geometry";
+
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+export async function makePlate(g: PageGeometry): Promise<Buffer> {
+  const { data, info } = await sharp(g.referencePng).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width, H = info.height, ch = 3, out = Buffer.from(data);
+  const mask = new Uint8Array(W * H);
+  for (const l of g.lines) {
+    if (!l.text.trim() || !/^#[0-9a-f]{6}$/i.test(l.color)) continue;
+    const ink = rgb(l.color), pad = 4;
+    const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad);
+    // a pixel is text if it is clearly closer to the ink than to the background of its own row
+    for (let y = y0; y <= y1; y++) {
+      const bgO = (y * W + Math.max(0, x0 - 1)) * ch;
+      for (let x = x0; x <= x1; x++) {
+        const o = (y * W + x) * ch, d = Math.abs(data[o] - ink[0]) + Math.abs(data[o + 1] - ink[1]) + Math.abs(data[o + 2] - ink[2]);
+        const dBg = Math.abs(data[o] - data[bgO]) + Math.abs(data[o + 1] - data[bgO + 1]) + Math.abs(data[o + 2] - data[bgO + 2]);
+        const dBgInk = Math.abs(data[bgO] - ink[0]) + Math.abs(data[bgO + 1] - ink[1]) + Math.abs(data[bgO + 2] - ink[2]); // text drawn at partial opacity sits between the background and the ink
+        if (dBg > 18 && d < Math.max(dBgInk * 0.95, 60)) mask[y * W + x] = 1;
+      }
+    }
+    // 2px halo: anti-aliased edges
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (mask[y * W + x] === 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const yy = y + dy, xx = x + dx; if (yy >= y0 && yy <= y1 && xx >= x0 && xx <= x1 && !mask[yy * W + xx]) mask[yy * W + xx] = 2; }
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!mask[y * W + x]) continue;
+      let a = x, b = x; while (a > 0 && mask[y * W + a]) a--; while (b < W - 1 && mask[y * W + b]) b++;
+      const left = mask[y * W + a] ? null : a, right = mask[y * W + b] ? null : b;
+      const o = (y * W + x) * ch;
+      if (left !== null && right !== null) { const t = (x - left) / Math.max(1, right - left); for (let c = 0; c < ch; c++) out[o + c] = Math.round(data[(y * W + left) * ch + c] * (1 - t) + data[(y * W + right) * ch + c] * t); }
+      else { const s = ((left ?? right ?? x) + y * W) * ch; for (let c = 0; c < ch; c++) out[o + c] = data[s + c]; }
+    }
+  }
+  return sharp(out, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}

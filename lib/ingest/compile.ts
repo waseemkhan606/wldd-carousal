@@ -17,6 +17,7 @@ const W0 = 1080;
 import { assertCredits } from "../llm/preflight";
 import { editedTemplates } from "./kitlog";
 import { analyseLookbook } from "./anatomy";
+import { makePlate } from "./plate";
 import { buildTypeScale, describeTypeScale, applyTypeScale, auditDetails, typeSpecimens } from "./typescale";
 import { polishStamps, enforceClearance, clearStaticText, hygieneExempt, hygieneType, alignRows, symmetricColumn, floorTextSizes, addEdgeBands, harmoniseFurniture, enforceBackdropContrast, liftSlots, dedupeFurniture, nowrapPlaceholders, thickenRuledLines, rulerGrid, usesGrid, ruledLineHeights, snapToRuledGrid, leftAlignStray, anchorLeft, balanceVertical } from "./polish";
 import { verticalLines, diffLines, verticalLineOverride, lineOpacity } from "./decor";
@@ -111,8 +112,15 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
   const pick = (settled: PromiseSettledResult<{ kit: KitOutput; promptVersion: string }>[]) => settled.flatMap((r) => (r.status === "fulfilled" ? [{ kit: clean(r.value.kit, spec, /skeleton/.test(r.value.promptVersion) ? new Set(skelCovered) : undefined).kit, promptVersion: r.value.promptVersion }] : []));
   // Skeleton first: the layout of every sample post is already measured exactly from the PDF, so templates are BUILT from it for free.
   // The model is only asked for what geometry cannot give (decoration; templates that have no sample post to measure).
-  const skel = stored || process.env.KIT_SKELETON !== "1" ? null : // OFF by default: live runs showed the model-built kits look better (decoration, paper, stamps) than the skeleton, whatever the measured score says
-     await skeletonKit(spec, (id) => geoBy.get(id), logoBox && logoFurn ? { what: logoFurn.what, box: logoBox } : null).catch((e) => { warnings.push(`Skeleton skipped (${String(e.message).slice(0, 100)})`); return null; });
+  // background plates: each sample post minus its text, exactly as the PDF draws it (paper, rules, stamps, boxes, logo)
+  const plates = new Map<string, string>();
+  if (!stored) for (const a of spec.archetypes) {
+    const g = geoFor(a); if (!g) continue;
+    try { await fs.mkdir(path.join(dir, "assets"), { recursive: true }); await fs.writeFile(path.join(dir, "assets", `plate-${a.id}.png`), await makePlate(g)); plates.set(a.id, `../assets/plate-${a.id}.png`); }
+    catch (e: any) { warnings.push(`Background plate skipped for ${a.id} (${String(e.message).slice(0, 80)}).`); }
+  }
+  const skel = stored || process.env.KIT_SKELETON === "0" ? null : // ON by default now: the background plate carries the decoration (paper, rules, stamps) exactly, so the layout is measured and the look is replicated; KIT_SKELETON=0 turns it off
+     await skeletonKit(spec, (id) => geoBy.get(id), logoBox && logoFurn ? { what: logoFurn.what, box: logoBox } : null, plates).catch((e) => { warnings.push(`Skeleton skipped (${String(e.message).slice(0, 100)})`); return null; });
   const skelUsable = !!skel && skel.covered.length > 0;
   if (skel) skelCovered.push(...skel.covered);
   if (skel && process.env.SKEL_DEBUG) console.error("skeleton", JSON.stringify({ covered: skel.covered, missing: skel.missing, notes: skel.notes }));

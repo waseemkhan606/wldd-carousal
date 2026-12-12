@@ -205,7 +205,7 @@ function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
 const corner = (position: string) => ({ right: /right/i.test(position), bottom: /bottom|foot/i.test(position) });
 
 /** One archetype from its geometry and the spec's slots/furniture. Returns null (with a reason) when the geometry can't honour the spec. */
-export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, visible: (b: SBlock) => string | undefined, logo?: { what: string; box: { x: number; y: number; w: number; h: number } } | null): { html: string; sample_slots: Record<string, string>; extra: SlotDef[] } | { fail: string } {
+export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, visible: (b: SBlock) => string | undefined, logo?: { what: string; box: { x: number; y: number; w: number; h: number } } | null, plate?: string): { html: string; sample_slots: Record<string, string>; extra: SlotDef[] } | { fail: string } {
   const bgHex = spec.colors.find((c) => c.token === a.background_token)?.hex ?? "#FFFFFF";
   const noFont = g.lines.filter((l) => !l.font).length;
   if (g.lines.length && noFont / g.lines.length > 0.3) return { fail: `the PDF reader did not report fonts for ${noFont} of ${g.lines.length} text lines` };
@@ -296,18 +296,18 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
     const fc = s.fill ? nearestColor(s.fill, spec) : undefined, sc = s.stroke ? nearestColor(s.stroke, spec) : undefined;
     return `<div style="position:absolute;left:${r(s.x)}px;top:${r(s.y)}px;width:${r(s.w)}px;height:${r(s.h)}px;${fc ? `background:var(${colorVar(fc.token)});` : ""}${sc ? `border:3px solid var(${colorVar(sc.token)});` : ""}${s.rotationDeg ? `transform:rotate(${s.rotationDeg}deg);` : ""}"></div>`;
   });
-  return { html: `<div class="slide" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(a.background_token)})">\n  ${shapes.join("\n  ")}\n  ${parts.join("\n  ")}\n</div>`, sample_slots: sample, extra };
+  return { html: `<div class="slide" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(a.background_token)})">\n  ${plate ? `<img src="${plate}" alt="" style="position:absolute;left:0;top:0;width:1080px;height:1350px;display:block">` : shapes.join("\n  ")}\n  ${parts.join("\n  ")}\n</div>`, sample_slots: sample, extra };
 }
 
 export type SkelKit = { kit: KitOutput; covered: string[]; missing: string[]; notes: string[]; extra: Record<string, SlotDef[]> };
 /** Every archetype that has measured geometry and can honour the spec; the rest are left for the model. No model call here. */
-export async function skeletonKit(spec: StyleSpec, geoOf: (id: string) => PageGeometry | undefined, logo?: { what: string; box: { x: number; y: number; w: number; h: number } } | null): Promise<SkelKit> {
+export async function skeletonKit(spec: StyleSpec, geoOf: (id: string) => PageGeometry | undefined, logo?: { what: string; box: { x: number; y: number; w: number; h: number } } | null, plates?: Map<string, string>): Promise<SkelKit> {
   const archetypes: KitOutput["archetypes"] = [], covered: string[] = [], missing: string[] = [], notes: string[] = [], extra: Record<string, SlotDef[]> = {};
   for (const a of spec.archetypes) {
     const g = geoOf(a.id);
     if (!g) { missing.push(a.id); notes.push(`${a.id}: no sample geometry`); continue; }
     const raw = await sharp(g.referencePng).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const out = skeletonForSpec(g, spec, a, (b) => inkColor(raw.data, raw.info.width, b), logo);
+    const out = skeletonForSpec(g, spec, a, (b) => inkColor(raw.data, raw.info.width, b), logo, plates?.get(a.id));
     if ("fail" in out) { missing.push(a.id); notes.push(`${a.id}: ${out.fail}`); continue; }
     archetypes.push({ id: a.id, html: out.html, sample_slots: out.sample_slots }); covered.push(a.id); if (out.extra.length) extra[a.id] = out.extra;
   }
