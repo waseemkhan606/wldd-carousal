@@ -150,7 +150,7 @@ import type { KitOutput } from "./kit";
 
 type SpecArch = StyleSpec["archetypes"][number];
 export type SlotDef = { name: string; kind: string; max_words: number; max_chars: number; optional: boolean };
-type Cls = "head" | "tag" | "cta" | "stamp" | "list" | "body";
+export type Cls = "head" | "tag" | "cta" | "stamp" | "list" | "body";
 export type Furn = "counter" | "logo" | "handle" | "brand" | "other";
 
 export const furnKind = (what: string): Furn => /\bcounter\b|\bcount\b|slide ?(no|num|n)\b|pagination|page ?(no|num)|\bindex\b|\d ?\/ ?\d/i.test(what) ? "counter" : /logo|mark|emblem|icon|badge|monogram/i.test(what) ? "logo" : /handle|@|username|account|url|link/i.test(what) ? "handle" : /brand|wordmark|name|publisher|footer/i.test(what) ? "brand" : "other";
@@ -162,7 +162,7 @@ export const slotClass = (s: { name: string; kind: string }): Cls => {
   return /sub-?title|subtext|caption|description|summary|paragraph|body|explanation|blurb|note|maths|example/.test(t) ? "body" : /stamp/.test(t) ? "stamp" : /cta|swipe|call.?to/.test(t) ? "cta" : /tag|kicker|eyebrow|label|category|pill|section|topic/.test(t) ? "tag" : /option|choice|answer|item|step|list|bullet/.test(t) ? "list" : /head|title|number|stat|figure|hero|quote|question/.test(t) ? "head" : "body";
 };
 /** What a block is, from how it is drawn: boxed text, tracked caps or tilted text are stamps/labels; unusually large body text is a sub-headline. */
-function classes(blocks: SkBlock[]): Map<SkBlock, Cls> {
+export function classes(blocks: SkBlock[]): Map<SkBlock, Cls> {
   const bodyPx = blocks.filter((b) => b.role.kind === "body" && !b.boxed).map((b) => b.px).sort((x, y) => x - y), med = bodyPx[Math.floor(bodyPx.length / 2)] ?? 0;
   return new Map(blocks.map((b) => {
     const words = b.text.trim().split(/\s+/).length;

@@ -201,7 +201,7 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
   };
   // the measured type scale is written into the templates (the model only approximates sizes): free, and idempotent on re-polish
   {
-    const t = applyTypeScale(kit, typeScale, spec, await editedTemplates(kitDir));
+    const t = applyTypeScale(kit, typeScale, spec, new Set([...(await editedTemplates(kitDir)), ...(/skeleton/.test(bestFrom) || stored ? skelCovered : [])])); // a template built from the measured layout already carries exact sizes
     if (t.changes.length) {
       kit = t.kit; manifest = await writeKit(kitDir, spec, kit, fontsCss, promptVersion); rendered = await renderSamples(kitDir, manifest, spec);
       repairs.push(`type scale: ${t.changes.length} slot(s) set to the look book's measured sizes (${t.changes.slice(0, 6).join(", ")}${t.changes.length > 6 ? ", ..." : ""})`);

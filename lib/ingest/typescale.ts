@@ -4,7 +4,7 @@
 import type { StyleSpec } from "./spec";
 import type { PageGeometry } from "./geometry";
 import type { KitOutput } from "./kit";
-import { toBlocks, classify, type SkBlock } from "./skeleton";
+import { toBlocks, classify, classes, slotClass, type SkBlock } from "./skeleton";
 import { editSlot } from "./autoalign";
 import { fontVar } from "./kit";
 
@@ -24,17 +24,19 @@ const fontRoleOf = (name: string | undefined, spec: StyleSpec) => {
   return spec.fonts.find((f) => squash(f.family) === n || squash(f.family).includes(n) || n.includes(squash(f.family)))?.role;
 };
 
-/** Pair the measured blocks of one sample post with the archetype's spec slots: by exact name, then by kind in reading order. */
+/**
+ * Pair the measured blocks of one sample post with the archetype's spec slots. Slot NAMES are the model's and vary freely
+ * ("number", "option-a", "maths"), so pairing is by what each thing IS (headline / tag / cta / stamp / option list / body) and
+ * reading order, and only where the counts agree. A group that does not line up is left unpaired rather than guessed: a wrong
+ * size is worse than the template's own.
+ */
 function pair(blocks: SkBlock[], slots: { name: string; kind: string }[]): Map<string, SkBlock> {
-  const out = new Map<string, SkBlock>(), taken = new Set<SkBlock>();
-  const live = blocks.filter((b) => !b.role.static && !b.role.furniture);
-  for (const s of slots) { const b = live.find((x) => !taken.has(x) && x.role.name === s.name); if (b) { out.set(s.name, b); taken.add(b); } }
-  for (const s of slots) {
-    if (out.has(s.name)) continue;
-    const base = s.name.replace(/[_\s-]?\d+$/, "");
-    const b = live.find((x) => !taken.has(x) && (x.role.name.replace(/_\d+$/, "") === base || squash(x.role.name) === squash(s.name)))
-      ?? live.filter((x) => !taken.has(x) && x.role.kind === s.kind).sort((a, c) => a.y - c.y)[0];
-    if (b) { out.set(s.name, b); taken.add(b); }
+  const out = new Map<string, SkBlock>();
+  const live = blocks.filter((b) => !b.role.static && !b.role.furniture && !(b.boxed && b.role.name.startsWith("marker")) && !/^marker/.test(b.role.name));
+  const cls = classes(blocks);
+  for (const c of ["head", "tag", "cta", "stamp", "list", "body"] as const) {
+    const bs = live.filter((b) => cls.get(b) === c).sort((a, z) => a.y - z.y || a.x - z.x), ss = slots.filter((s) => slotClass(s) === c);
+    if (bs.length && bs.length === ss.length) ss.forEach((s, i) => out.set(s.name, bs[i]));
   }
   return out;
 }
@@ -105,13 +107,14 @@ export function auditDetails(kit: KitOutput, spec: StyleSpec, geoBy: Map<string,
   for (const a of kit.archetypes) {
     const g = geoBy.get(a.id), sa = spec.archetypes.find((x) => x.id === a.id); if (!g || !sa) continue;
     const blocks = classify(toBlocks(g.lines.filter((l) => !l.rotationDeg)), g.shapes);
-    const paired = pair(blocks, sa.slots), pairedSet = new Set(paired.values());
-    const htmlText = norm(a.html);
-    for (const b of blocks) {
-      if (b.text.trim().length <= 1) continue; checked++;
-      if (b.role.static || b.role.furniture) { if (b.role.static && !htmlText.includes(norm(b.text).slice(0, 24))) items.push({ archetype: a.id, text: b.text, px: b.px, issue: "fixed text of the sample post is missing from the template" }); continue; }
-      if (!pairedSet.has(b)) { items.push({ archetype: a.id, text: b.text, px: b.px, issue: `copy line in the sample has no slot in the spec (${b.px}px ${b.role.kind})` }); continue; }
+    const cls = classes(blocks), htmlText = norm(a.html);
+    const liveB = blocks.filter((b) => !b.role.static && !b.role.furniture && !/^marker/.test(b.role.name) && b.text.trim().length > 1);
+    for (const c of ["head", "tag", "cta", "stamp", "list", "body"] as const) {
+      const nb = liveB.filter((b) => cls.get(b) === c).length, ns = sa.slots.filter((x) => slotClass(x) === c).length;
+      checked += nb;
+      if (nb > ns) { const extra = liveB.filter((b) => cls.get(b) === c).slice(ns); for (const b of extra) items.push({ archetype: a.id, text: b.text, px: b.px, issue: `the sample shows ${nb} ${c} text block(s) but the template has ${ns} such slot(s)` }); }
     }
+    for (const b of blocks) if (b.role.static && b.text.trim().length > 1 && !htmlText.includes(norm(b.text).slice(0, 24))) items.push({ archetype: a.id, text: b.text, px: b.px, issue: "fixed text of the sample post is missing from the template" });
     for (const [name, t] of Object.entries(ts.byArchetype[a.id] ?? {})) {
       const m = new RegExp(`data-slot=["']${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*?data-max-size=["']([\\d.]+)`).exec(a.html);
       if (!m) items.push({ archetype: a.id, text: name, px: t.px, issue: "slot is missing from the template or has no data-max-size" });

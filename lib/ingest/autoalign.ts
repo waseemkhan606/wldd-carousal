@@ -60,7 +60,7 @@ export function alignArchetype(html: string, metrics: Metrics, diag: RenderDiag,
     if (st.lines > 1 && (wr < 0.93 || wr > 1.07) && !wild(wr) && sd.elW) { style["width"] = `${Math.round(sd.elW + (st.ref.w - st.got.w) / (sr < 0.93 || sr > 1.07 ? 1 : 1))}px`; changes.push(`${slot}: width→${style["width"]}`); }
     // tracking from per-word width differences (works for wrapped text), only once the size already matches
     if (sr >= 0.93 && sr <= 1.07 && st.wordTrack !== undefined && Math.abs(st.wordTrack) > 0.35) {
-      style["letter-spacing"] = `${Math.round(((sd.ls || 0) + st.wordTrack) * 100) / 100}px`; changes.push(`${slot}: tracking ${st.wordTrack >= 0 ? "+" : ""}${st.wordTrack.toFixed(1)}px/char`);
+      { const lim = 0.06 * (sd.size || 24), v = Math.max(-lim, Math.min(lim, (sd.ls || 0) + st.wordTrack)); style["letter-spacing"] = `${Math.round(v * 100) / 100}px`; } changes.push(`${slot}: tracking ${st.wordTrack >= 0 ? "+" : ""}${st.wordTrack.toFixed(1)}px/char`);
     }
     // line pitch of multi-line blocks: set the reference pitch directly
     const sizeNow = Number((style["font-size"] ?? "").replace("px", "")) || sd.size;
