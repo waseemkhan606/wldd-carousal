@@ -70,7 +70,8 @@ export async function selfCheck(opts: { spec: StyleSpec; kit: KitOutput; rendere
     }
     return out;
   };
-  for (let variant = 0; variant < 3 && checks.some((c) => c.verdict !== "ok" && c.verdict !== "missing"); variant++) {
+  for (const variant of [0, 2]) { // weight, then letter-spacing. Sizes are exact PDF measurements: never changed here
+    if (!checks.some((c) => c.verdict !== "ok" && c.verdict !== "missing")) break;
     const cand = variant === 2 ? trackEdits() : edits(variant); if (!cand.length) continue;
     const trial: KitOutput = JSON.parse(JSON.stringify(kit));
     for (const e of cand) { const a = trial.archetypes.find((x) => x.id === e.arch)!; a.html = editSlot(a.html, e.slot, { style: e.style, data: e.data }); }

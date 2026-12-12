@@ -35,7 +35,7 @@ export async function identifyFonts(geos: PageGeometry[], spec: StyleSpec, lookb
     const lsOf = (i: number, j: number) => bmp[i * cands.length + j].ls;
     const groups: number[][] = []; // lines of one text block: same size and ink, stacked
     todo.forEach(({ line }, i) => {
-      const g = groups.find((grp) => grp.some((k) => { const o = todo[k].line; return todo[k].g === todo[i].g && o.estFontPx === line.estFontPx && o.color === line.color && Math.abs(o.x - line.x) < 24 && Math.abs(o.y - line.y) < 2.4 * Math.max(o.h, line.h) * (grp.length + 1); }));
+      const g = groups.find((grp) => grp.some((k) => { const o = todo[k].line; return todo[k].g === todo[i].g && Math.abs(o.estFontPx - line.estFontPx) <= Math.max(2, 0.04 * line.estFontPx) && Math.abs(o.x - line.x) < 24 && Math.abs(o.y - line.y) < 2.4 * Math.max(o.h, line.h) * (grp.length + 1); }));
       if (g) g.push(i); else groups.push([i]);
     });
     let identified = 0, unsure = 0;
