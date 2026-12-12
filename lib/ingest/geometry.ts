@@ -7,13 +7,14 @@ import path from "node:path";
 import sharp from "sharp";
 import type { PdfInfo } from "./pdf";
 import { normaliseFontName } from "./fonts";
+import { svgShapes, type SvgGlyph } from "./svgshapes";
 
 const run = promisify(execFile);
 const MAX = 128 * 1024 * 1024;
 
 export type Box = { x: number; y: number; w: number; h: number };
-export type GWord = Box & { text: string };
-export type GLine = Box & { text: string; color: string; align: "left" | "center" | "right" | "single"; estFontPx: number; font?: string; weight?: number; tracked?: boolean; rotationDeg?: number; lsPx?: number };
+export type GWord = Box & { text: string; echoes?: { dx: number; dy: number }[] };
+export type GLine = Box & { text: string; color: string; align: "left" | "center" | "right" | "single"; estFontPx: number; layers?: string[]; fx?: { color: string; dx: number; dy: number }[]; font?: string; weight?: number; tracked?: boolean; rotationDeg?: number; lsPx?: number };
 export type GShape = Box & { fill?: string; stroke?: string; rotationDeg?: number };
 export type PageGeometry = {
   page: number; scale: number; offsetY: number; offsetMethod: "svg-fill" | "full-page" | "unknown";
@@ -43,11 +44,12 @@ async function tmp(): Promise<string> { return fs.mkdtemp(path.join(os.tmpdir(),
 export type Frame = { x: number; y: number; w: number; bg?: string };
 
 type RawShape = GShape & { pts: [number, number][] };
-async function pageSvgShapes(pdf: string, page: number, dir: string): Promise<RawShape[]> {
+async function pageSvgShapes(pdf: string, page: number, dir: string, glyphs?: SvgGlyph[]): Promise<RawShape[]> {
   const svgFile = path.join(dir, "p.svg");
-  await run("pdftocairo", ["-svg", "-f", String(page), "-l", String(page), pdf, svgFile]);
+  await run("pdftocairo", ["-svg", "-f", String(page), "-l", String(page), pdf, svgFile], { maxBuffer: MAX });
   const svg = await fs.readFile(svgFile, "utf8");
   const out: RawShape[] = [];
+  // 1) flat reading: every path at its own coordinates (shapes drawn straight on the page, whatever poppler version wrote them)
   for (const m of svg.matchAll(/<path\b([^>]*?)\sd="([^"]+)"([^>]*)>/g)) {
     const attrs = m[1] + " " + m[3];
     // poppler 22 writes paint in a style="fill:rgb(..);" string, poppler 24+ in fill="rgb(..)" attributes: accept both
@@ -56,6 +58,16 @@ async function pageSvgShapes(pdf: string, page: number, dir: string): Promise<Ra
     const b = pathBox(m[2]); if (!b) continue;
     out.push({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, fill, stroke, pts: b.pts });
   }
+  // 2) structural reading: slides placed through <use>/<g transform> (strips, form XObjects) sit at local coordinates in the flat
+  //    reading; add them at their real page position. Duplicates of the same box are dropped.
+  try {
+    const structural = svgShapes(svg, glyphs), at = (o: { x: number; y: number }) => `${Math.round(o.x)},${Math.round(o.y)}`;
+    // a slide drawn through <use> also appears at local (0,0) in the flat reading: same size, different place: that twin is not real
+    const placed = new Map(structural.map((q) => [`${Math.round(q.w)}x${Math.round(q.h)}`, at(q)]));
+    for (let i = out.length - 1; i >= 0; i--) { const o = out[i], pl = placed.get(`${Math.round(o.w)}x${Math.round(o.h)}`); if (pl && pl !== at(o) && o.w > 100 && o.h > 100 && !structural.some((q) => at(q) === at(o) && Math.round(q.w) === Math.round(o.w))) out.splice(i, 1); }
+    const seen = new Set(out.map((o) => `${Math.round(o.x)},${Math.round(o.y)},${Math.round(o.w)},${Math.round(o.h)}`));
+    for (const s of structural) { const k = `${Math.round(s.x)},${Math.round(s.y)},${Math.round(s.w)},${Math.round(s.h)}`; if (seen.has(k)) continue; seen.add(k); out.push({ x: s.x, y: s.y, w: s.w, h: s.h, fill: s.fill, stroke: s.stroke, pts: s.pts }); }
+  } catch { /* structural reading is an addition: never fatal */ }
   return out;
 }
 
@@ -95,13 +107,50 @@ export function pickFrames(frames: Frame[], archs: { id: string; purpose: string
   return out;
 }
 
+/**
+ * Outlined / shadowed / extruded type is drawn as several copies of the same text (outline, offset shadow, fill), so the PDF's text
+ * layer holds every word two or three times, often split into different lines per copy ("3 3 DIL."). Copies of one word whose boxes
+ * nearly coincide (offset under ~0.25 of the line height) are one word: keep the copy the PDF draws last (the top layer, the one
+ * that carries the visible colour) and rebuild the lines from what remains.
+ */
+function collapseEchoes(words: GWord[], linesRaw: { box: Box; words: GWord[] }[]) {
+  const drop = new Set<GWord>();
+  for (let i = 0; i < words.length; i++) {
+    if (drop.has(words[i])) continue;
+    for (let j = i + 1; j < words.length; j++) {
+      if (drop.has(words[j]) || words[i].text !== words[j].text) continue;
+      const a = words[i], b = words[j], h = Math.max(a.h, b.h), dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+      if (dx <= 0.25 * h && dy <= 0.25 * h && Math.abs(a.w - b.w) <= 0.25 * h && Math.abs(a.h - b.h) <= 0.25 * h) {
+        // the later copy sits on top; remember where the copies underneath sit relative to it (bottom layer first): that is the shadow / outline
+        const rel = { dx: a.x - b.x, dy: a.y - b.y };
+        b.echoes = [...(a.echoes ?? []).map((e) => ({ dx: e.dx + rel.dx, dy: e.dy + rel.dy })), rel, ...(b.echoes ?? [])];
+        drop.add(a); break;
+      }
+    }
+  }
+  if (!drop.size) return;
+  const keep = words.filter((w) => !drop.has(w)); words.length = 0; words.push(...keep);
+  for (let k = linesRaw.length - 1; k >= 0; k--) {
+    const l = linesRaw[k], rest = l.words.filter((w) => !drop.has(w));
+    if (!rest.length) { linesRaw.splice(k, 1); continue; }
+    if (rest.length !== l.words.length) { const x0 = Math.min(...rest.map((w) => w.x)), y0 = Math.min(...rest.map((w) => w.y)), x1 = Math.max(...rest.map((w) => w.x + w.w)), y1 = Math.max(...rest.map((w) => w.y + w.h)); l.words = rest; l.box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+  }
+}
+
+/** Patterned artwork (halftone dots, hatching) is hundreds of tiny shapes: keep the largest ones, in their painting order, never just the first. */
+function biggest<T extends { w: number; h: number }>(shapes: T[], n: number): T[] {
+  if (shapes.length <= n) return shapes;
+  const keep = new Set([...shapes].sort((a, b) => b.w * b.h - a.w * a.h).slice(0, n));
+  return shapes.filter((x) => keep.has(x));
+}
+
 export async function extractGeometry(pdf: string, page: number, info: PdfInfo, frame?: Frame): Promise<PageGeometry | null> {
   if (!frame) { const fr = await findFrames(pdf, page, info); if (!fr.length) return null; frame = fr[0]; }
   const scale = 1080 / frame.w;
   const offsetPt = frame.y, offsetX = frame.x, method: PageGeometry["offsetMethod"] = "svg-fill";
   const dir = await tmp();
   try {
-    const shapesPt = await pageSvgShapes(pdf, page, dir);
+    const glyphPts: SvgGlyph[] = [], shapesPt = await pageSvgShapes(pdf, page, dir, glyphPts);
     // 2) words/lines from pdftotext bbox layout
     const xml = (await run("pdftotext", ["-f", String(page), "-l", String(page), "-bbox-layout", pdf, "-"], { maxBuffer: MAX })).stdout;
     const toBox = (a: string): Box => { const g = (k: string) => num(new RegExp(`${k}="([^"]+)"`).exec(a)![1]); const x0 = g("xMin"), y0 = g("yMin"), x1 = g("xMax"), y1 = g("yMax"); return { x: (x0 - offsetX) * scale, y: (y0 - offsetPt) * scale, w: (x1 - x0) * scale, h: (y1 - y0) * scale }; };
@@ -113,6 +162,7 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
       if (!ws.length) continue;
       words.push(...ws); linesRaw.push({ box: lb, words: ws });
     }
+    collapseEchoes(words, linesRaw);
     // 3) the exact reference crop, 1080 wide
     const dpi = (72 * 1080) / frame.w;
     const outBase = path.join(dir, "ref");
@@ -122,13 +172,39 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
     const raw = await sharp(refPng).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const lines: GLine[] = linesRaw.map(({ box, words: ws }) => ({ ...box, text: ws.map((w) => w.text).join(" "), color: inkColor(raw.data, raw.info.width, box), align: "single" as const, estFontPx: Math.round(box.h / 1.2) }));
     markAlignment(lines);
+    // every colour a line is painted in (fill, outline, offset shadow): each text layer is its own set of glyphs with its own paint
+    for (const l of lines) {
+      const pad = Math.max(6, 0.12 * l.h), cols = new Map<string, number>();
+      for (const q of glyphPts) { if (!q.fill) continue; const x = (q.x - offsetX) * scale, y = (q.y - offsetPt) * scale; if (x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad * 2) cols.set(q.fill, (cols.get(q.fill) ?? 0) + 1); }
+      if (cols.size > 1) l.layers = [...cols.keys()];
+      // paint order of the glyphs inside the line's own box: bottom layer first, the visible fill last
+      const nch = l.text.replace(/\s/g, "").length, cnt = new Map<string, number>();
+      const win = (q: { x: number; y: number; fill?: string }) => { const x = (q.x - offsetX) * scale, y = (q.y - offsetPt) * scale; return !!q.fill && x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad * 2; };
+      for (const q of glyphPts) if (win(q)) cnt.set(q.fill!, (cnt.get(q.fill!) ?? 0) + 1);
+      // a real text layer has one glyph per character of the line; colours with another count belong to neighbouring text inside the same tall box
+      const real = new Set([...cnt].filter(([, c]) => Math.abs(c - nch) <= 1).map(([k]) => k));
+      if (real.size > 1) l.layers = [...real]; else delete l.layers;
+      const own = glyphPts.filter((q) => real.has(q.fill ?? "") && win(q)).filter(() => true).filter((q) => { const x = (q.x - offsetX) * scale, y = (q.y - offsetPt) * scale; return q.fill && x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad * 2; });
+      const order: string[] = []; for (const q of own) { const i = order.indexOf(q.fill!); if (i >= 0) order.splice(i, 1); order.push(q.fill!); } // last appearance decides the order
+      if (order.length < 2) continue;
+      l.color = order[order.length - 1]; (l as GLine & { topFill?: string }).topFill = l.color;
+      // each lower layer's offset from the top layer: pair its glyph origins with the nearest top-layer glyph (exact, from the PDF)
+      const px = (q: { x: number; y: number }) => ({ x: (q.x - offsetX) * scale, y: (q.y - offsetPt) * scale });
+      const topG = own.filter((q) => q.fill === order[order.length - 1]).map(px), med = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)], fx: NonNullable<GLine["fx"]> = [];
+      for (const color of order.slice(0, -1)) {
+        const d = own.filter((q) => q.fill === color).map(px).map((g) => { const t = topG.reduce((m, c) => (Math.hypot(c.x - g.x, c.y - g.y) < Math.hypot(m.x - g.x, m.y - g.y) ? c : m), topG[0]); return t ? { dx: g.x - t.x, dy: g.y - t.y } : null; }).filter((v): v is { dx: number; dy: number } => !!v && Math.hypot(v.dx, v.dy) < 0.3 * l.h);
+        if (d.length) fx.push({ color, dx: med(d.map((v) => v.dx)), dy: med(d.map((v) => v.dy)) });
+      }
+      if (fx.length) l.fx = fx;
+    }
     await attachFonts(pdf, page, offsetPt, offsetX, scale, lines);
+    for (const l of lines) { const t = (l as GLine & { topFill?: string }).topFill; if (t) l.color = t; } // the font reader reports a text run's first fill: for layered type that is the outline, not what shows
     // 5) vector shapes inside the slide that aren't the full background
     const shapes: GShape[] = shapesPt.map((s) => {
       const box = { x: (s.x - offsetX) * scale, y: (s.y - offsetPt) * scale, w: s.w * scale, h: s.h * scale };
       return { ...box, fill: s.fill, stroke: s.stroke, rotationDeg: rotation(s.pts) };
     }).filter((s) => s.w > 3 && s.h > 3 && s.y > -4 && s.y + s.h < 1354 && !(s.w > 1060 && s.h > 1300) && s.x > -4 && s.x + s.w < 1084 && (s.fill || s.stroke)); // x bounds: a strip page holds several slides, and shapes of the neighbours must not leak in
-    return { page, scale, offsetY: offsetPt, offsetMethod: method, words, lines, shapes: shapes.slice(0, 40), referencePng: refPng, frame };
+    return { page, scale, offsetY: offsetPt, offsetMethod: method, words, lines, shapes: biggest(shapes, 60), referencePng: refPng, frame };
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

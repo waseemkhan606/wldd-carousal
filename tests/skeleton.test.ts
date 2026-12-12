@@ -26,9 +26,10 @@ describe("skeleton kit from measured geometry", () => {
     expect(validateKitStatic({ css: "x{}", archetypes: [{ id: "a", html: out.html, sample_slots: out.sample_slots }] }, s)).toEqual([]);
   });
   it('"subtitle" is body copy, not a headline', () => expect(slotClass({ name: "subtitle", kind: "body" })).toBe("body"));
-  it("fails (so the model builds it) when a required slot has no counterpart in the sample", () => {
+  it("a required slot with no counterpart in the sample is still placed, not a reason to drop the template", () => {
     const s = spec([slot("kicker", "tag"), slot("headline", "headline"), slot("quote_source", "tag")]);
-    expect((skeletonForSpec(geo(lines.slice(0, 2)), s, s.archetypes[0], vis) as any).fail).toMatch(/quote_source/);
+    const out: any = skeletonForSpec(geo(lines.slice(0, 2)), s, s.archetypes[0], vis);
+    expect(out.fail).toBeUndefined(); expect(out.html).toContain('data-slot="quote_source"');
   });
   it("an optional slot with no counterpart still gets an element, inside the margins", () => {
     const s = spec([slot("kicker", "tag"), slot("headline", "headline"), slot("cta", "cta", true)]);

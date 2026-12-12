@@ -35,7 +35,10 @@ export function mergeFragments(lines: GLine[]): GLine[] {
 }
 
 /** Lines of the same style stacked within about one line pitch form a block (a headline that wraps, a paragraph). */
-export function toBlocks(lines0: GLine[]): SBlock[] {
+export function toBlocks(lines0: GLine[], shapes: GShape[] = []): SBlock[] {
+  // lines sitting in different filled boxes (answer slips, cards) are different blocks however alike they look
+  const boxes = shapes.filter((x) => x.fill && x.w > 60 && x.h > 30 && x.w < 1000 && x.h < 700);
+  const boxOf = (l: GLine) => { const cx = l.x + l.w / 2, cy = l.y + l.h / 2; return boxes.filter((x) => cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h).sort((a, c) => a.w * a.h - c.w * c.h)[0]; };
   const lines = mergeFragments(lines0.filter((l) => l.text.trim())).sort((a, b) => a.y - b.y || a.x - b.x);
   const groups: GLine[][] = [];
   for (const l of lines) {
@@ -44,7 +47,7 @@ export function toBlocks(lines0: GLine[]): SBlock[] {
       const gap = l.y - (last.y + last.h);
       const sameStyle = last.font === l.font && Math.abs(last.estFontPx - l.estFontPx) <= Math.max(2, 0.08 * l.estFontPx) && dist(last.color, l.color) < 70 && last.align === l.align;
       const aligned = l.align === "center" ? Math.abs(last.x + last.w / 2 - (l.x + l.w / 2)) < 16 : l.align === "right" ? Math.abs(last.x + last.w - (l.x + l.w)) < 14 : Math.abs(last.x - l.x) < 14;
-      return sameStyle && aligned && gap > -0.4 * l.h && gap < 0.6 * l.h;
+      return sameStyle && aligned && boxOf(last) === boxOf(l) && gap > -0.4 * l.h && gap < 0.6 * l.h;
     });
     if (g) g.push(l); else groups.push([l]);
   }
@@ -76,6 +79,7 @@ export function classify(blocks: SBlock[], shapes: GShape[]): SkBlock[] {
     if (/^\d{1,2}\s*[/·]\s*\d{1,2}$/.test(b.text.trim())) role = { name: "slide counter", kind: "counter", furniture: true };
     else if (b.y >= 1130 && b.px <= 0.45 * maxPx && !boxed) role = { name: "", kind: "static", static: true };
     else if (boxed && b.text.length <= 4 && b.px <= 0.5 * maxPx && boxes.filter((s) => inside(b, s)).length && body.filter((o) => inside(o, boxed)).length === 1 && b.w < 60) role = { name: nm("label"), kind: "tag" };
+    else if (boxed && b.y < 200 && b.px <= 0.35 * maxPx && b.text.split(/\s+/).length <= 8 && body.filter((o) => inside(o, boxed)).length <= 2) role = { name: nm("tag"), kind: "tag" }; // a slip / pill label at the top
     else if (boxed) role = { name: nm(body.filter((o) => inside(o, boxed)).length > 1 && b.px < 0.6 * maxPx && b.text.length < 3 ? "marker" : b.text.length < 24 && b.align !== "left" ? "stamp_text" : "option"), kind: "body" };
     else if (b === headline && b.px >= 0.3 * maxPx) role = { name: nm("headline"), kind: "headline" };
     else if (b.y < 200 && b.px <= 0.35 * maxPx && b.text.split(/\s+/).length <= 8) role = { name: nm("tag"), kind: "tag" };
@@ -98,7 +102,7 @@ const fontRole = (name: string | undefined, spec: StyleSpec, kind?: string) => {
 /** One archetype's HTML from its measured geometry. `bgToken` is the archetype's background colour token. */
 export function skeletonFor(g: PageGeometry, spec: StyleSpec, bgToken: string, visible: (b: SBlock) => string | undefined = () => undefined): Skeleton {
   const bgHex = spec.colors.find((c) => c.token === bgToken)?.hex ?? "#FFFFFF";
-  const blocks = classify(toBlocks(prepareLines(g)), g.shapes).map((b) => ({ ...b, visible: visible(b) }));
+  const blocks = classify(toBlocks(prepareLines(g), g.shapes), g.shapes).map((b) => ({ ...b, visible: b.lines[0].fx ? b.lines[0].color : visible(b) }));
   const css = (b: SkBlock) => {
     const lh = b.pitch ? b.pitch / b.px : 1.12;
     const top = b.lines[0].y + b.lines[0].h / 2 - (b.pitch || b.px * 1.12) / 2;
@@ -205,7 +209,15 @@ function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
   const wt = b.weight && fr.weights.length ? fr.weights.reduce((p, q) => (Math.abs(q - b.weight!) < Math.abs(p - b.weight!) ? q : p)) : undefined; // only a weight the brand font really has
   const bottomLimit = 1350 - (typeof spec.layout.margins_px === "number" ? spec.layout.margins_px : spec.layout.margins_px.bottom), hMax = Math.max(pitch * b.lines.length, b.maxH), h = b.rotationDeg ? hMax : Math.max(pitch * b.lines.length, Math.min(hMax, bottomLimit - Math.max(top, 0)));
   const colour = fit.alpha < 100 ? `color-mix(in srgb, var(${colorVar(fit.token)}) ${fit.alpha}%, transparent)` : `var(${colorVar(fit.token)})`;
-  return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(h)}px;font-family:var(${fontVar(fr.role)});${wt && wt !== 400 ? `font-weight:${wt};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : b.ls && Math.abs(b.ls) > 0.012 * b.px ? `letter-spacing:${b.ls}px;` : ""}${b.rotationDeg ? `transform:rotate(${b.rotationDeg}deg);white-space:nowrap;` : ""}`;
+  // layered type (outline + offset shadow, drawn in the PDF as stacked copies of the text) is redrawn with text-stroke and text-shadow, in em so it scales with the text
+  const fx = b.lines[0].fx; let fxCss = "";
+  if (fx?.length) {
+    const tok = (hex: string) => `var(${colorVar(nearestColor(hex, spec).token)})`, em = (v: number) => (v / b.px).toFixed(3) + "em";
+    const shadows = fx.filter((f) => Math.hypot(f.dx, f.dy) > 0.02 * b.px).reverse(), outline = fx.find((f) => Math.hypot(f.dx, f.dy) <= 0.02 * b.px);
+    if (outline) fxCss += `-webkit-text-stroke:0.045em ${tok(outline.color)};paint-order:stroke fill;`;
+    if (shadows.length) fxCss += `text-shadow:${shadows.map((f) => `${em(f.dx)} ${em(f.dy)} 0 ${tok(f.color)}`).join(",")};`;
+  }
+  return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(h)}px;${fxCss}font-family:var(${fontVar(fr.role)});${wt && wt !== 400 ? `font-weight:${wt};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : b.ls && Math.abs(b.ls) > 0.012 * b.px ? `letter-spacing:${b.ls}px;` : ""}${b.rotationDeg ? `transform:rotate(${b.rotationDeg}deg);white-space:nowrap;` : ""}`;
 }
 
 const corner = (position: string) => ({ right: /right/i.test(position), bottom: /bottom|foot/i.test(position) });
@@ -215,7 +227,7 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
   const bgHex = spec.colors.find((c) => c.token === a.background_token)?.hex ?? "#FFFFFF";
   const noFont = g.lines.filter((l) => !l.font).length;
   if (g.lines.length && noFont / g.lines.length > 0.3) return { fail: `the PDF reader did not report fonts for ${noFont} of ${g.lines.length} text lines` };
-  const all: SkBlock[] = classify(toBlocks(prepareLines(g)), g.shapes).map((b) => ({ ...b, visible: visible(b) }));
+  const all: SkBlock[] = classify(toBlocks(prepareLines(g), g.shapes), g.shapes).map((b) => ({ ...b, visible: b.lines[0].fx ? b.lines[0].color : visible(b) }));
   const inLogo = (b: { x: number; y: number; w: number; h: number }) => !!logo && b.x >= logo.box.x - 14 && b.y >= logo.box.y - 14 && b.x + b.w <= logo.box.x + logo.box.w + 14 && b.y + b.h <= logo.box.y + logo.box.h + 14;
   const free = all.filter((b) => !inLogo(b)); // the real logo asset replaces whatever the PDF draws there
   const parts: string[] = [], sample: Record<string, string> = {};
@@ -271,7 +283,7 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
   const bottom = Math.max(...blocksUsed.map((b) => b.y + b.h), 0);
   const donor = blocksUsed.find((b) => blockClass(b) === "body") ?? blocksUsed[blocksUsed.length - 1];
   for (const { s, i } of missing) {
-    if (!s.optional) return { fail: `no block for required slot "${s.name}" (${s.kind})` };
+    // a slot the sample has no text for is still placed (under the content, styled like the same kind of text): losing the whole template for it is worse
     if (!donor) return { fail: "no text blocks to model the optional slot on" };
     // optional slot with no counterpart in this sample: room under the content, styled like the body text
     const same = blocksUsed.find((b) => blockClass(b) === slotClass(s)) ?? donor;

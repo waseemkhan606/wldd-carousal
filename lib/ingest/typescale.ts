@@ -46,7 +46,7 @@ export function buildTypeScale(spec: StyleSpec, geoBy: Map<string, PageGeometry>
   const pool: Record<string, { px: number; weight?: number; fontRole?: string }[]> = {};
   for (const a of spec.archetypes) {
     const g = geoBy.get(a.id); if (!g) continue;
-    const all = classify(toBlocks(g.lines.filter((l) => !l.rotationDeg)), g.shapes);
+    const all = classify(toBlocks(g.lines.filter((l) => !l.rotationDeg), g.shapes), g.shapes);
     // a tilted stamp reaches us as many one-letter runs on a slope: they are not a text style of the template
     const fragKey = (b: SkBlock) => `${b.px}|${b.font}`, frags = new Map<string, number>();
     for (const b of all) if (!b.boxed && b.text.trim().length <= 6) frags.set(fragKey(b), (frags.get(fragKey(b)) ?? 0) + 1);
@@ -106,7 +106,7 @@ export function auditDetails(kit: KitOutput, spec: StyleSpec, geoBy: Map<string,
   const items: AuditItem[] = []; let checked = 0;
   for (const a of kit.archetypes) {
     const g = geoBy.get(a.id), sa = spec.archetypes.find((x) => x.id === a.id); if (!g || !sa) continue;
-    const blocks = classify(toBlocks(g.lines.filter((l) => !l.rotationDeg)), g.shapes);
+    const blocks = classify(toBlocks(g.lines.filter((l) => !l.rotationDeg), g.shapes), g.shapes);
     const cls = classes(blocks), htmlText = norm(a.html);
     const liveB = blocks.filter((b) => !b.role.static && !b.role.furniture && !/^marker/.test(b.role.name) && b.text.trim().length > 1);
     for (const c of ["head", "tag", "cta", "stamp", "list", "body"] as const) {

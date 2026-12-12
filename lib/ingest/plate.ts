@@ -14,7 +14,10 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
   const mask = new Uint8Array(W * H);
   for (const l of g.lines) {
     if (!l.text.trim() || !/^#[0-9a-f]{6}$/i.test(l.color)) continue;
-    const ink = rgb(l.color), pad = 4;
+    const pad = l.layers ? Math.max(4, Math.round(0.07 * l.h)) : 4; // an offset shadow reaches beyond the measured box
+    for (const col of new Set([l.color, ...(l.layers ?? [])])) {
+    if (!/^#[0-9a-f]{6}$/i.test(col)) continue;
+    const ink = rgb(col);
     const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad);
     // a pixel is text if it is clearly closer to the ink than to the background of its own row
     for (let y = y0; y <= y1; y++) {
@@ -28,13 +31,31 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
     }
     // 2px halo: anti-aliased edges
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (mask[y * W + x] === 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const yy = y + dy, xx = x + dx; if (yy >= y0 && yy <= y1 && xx >= x0 && xx <= x1 && !mask[yy * W + xx]) mask[yy * W + xx] = 2; }
+    }
   }
+  // fill: a short gap (a thin stroke) is bridged along its row, which keeps ruled lines, edges and frames intact. A wide gap (the
+  // inside of a big glyph, a wide shadow) would smear a row interpolation across any texture, so there the nearest clean pixel above
+  // or below in the same column is copied instead, picking the one whose colour fits the clean pixels beside the gap.
+  const clean = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && !mask[y * W + x];
+  const col = (x: number, y: number) => [data[(y * W + x) * ch], data[(y * W + x) * ch + 1], data[(y * W + x) * ch + 2]];
+  const gap = (a: number[], b: number[]) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       if (!mask[y * W + x]) continue;
       let a = x, b = x; while (a > 0 && mask[y * W + a]) a--; while (b < W - 1 && mask[y * W + b]) b++;
       const left = mask[y * W + a] ? null : a, right = mask[y * W + b] ? null : b;
-      const o = (y * W + x) * ch;
+      const o = (y * W + x) * ch, run = b - a - 1;
+      if (run > 14) {
+        let up = y, dn = y; while (up > 0 && mask[up * W + x]) up--; while (dn < H - 1 && mask[dn * W + x]) dn++;
+        const cu = clean(x, up), cd = clean(x, dn);
+        if (cu || cd) {
+          const side = [left !== null ? col(left, y) : null, right !== null ? col(right, y) : null].filter(Boolean) as number[][];
+          const fit = (yy: number) => (side.length ? Math.min(...side.map((c) => gap(c, col(x, yy)))) : 0) + Math.abs(yy - y) * 0.4;
+          const yy = cu && cd ? (fit(up) <= fit(dn) ? up : dn) : cu ? up : dn;
+          for (let c = 0; c < ch; c++) out[o + c] = data[(yy * W + x) * ch + c];
+          continue;
+        }
+      }
       if (left !== null && right !== null) { const t = (x - left) / Math.max(1, right - left); for (let c = 0; c < ch; c++) out[o + c] = Math.round(data[(y * W + left) * ch + c] * (1 - t) + data[(y * W + right) * ch + c] * t); }
       else { const s = ((left ?? right ?? x) + y * W) * ch; for (let c = 0; c < ch; c++) out[o + c] = data[s + c]; }
     }
