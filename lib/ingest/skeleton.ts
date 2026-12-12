@@ -236,7 +236,8 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
     const b = kind === "counter" && counterSlot ? undefined : cand[0]; // the slot owns the counter; the furniture item stays hidden
     if (b) {
       used.add(b);
-      parts.push(`<div data-furniture="${f.what}" style="${boxCss(b, spec, bgHex)}white-space:nowrap">${text ?? esc(b.text)}</div>`);
+      const padded = kind === "counter" && /^0\d/.test(b.text.trim()); // the look book zero-pads its counter ("02 / 05"): keep that format
+      parts.push(`<div data-furniture="${f.what}" style="${boxCss(b, spec, bgHex)}white-space:nowrap">${padded ? "{{idx2}} / {{total2}}" : text ?? esc(b.text)}</div>`);
     } else {
       // not drawn on this sample: placed at the stated corner (hidden later if this archetype's own reference never shows it)
       const donor = [...free].sort((x, y) => x.px - y.px)[0];
@@ -289,7 +290,8 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
   const KIND: Record<Cls, string> = { head: "headline", tag: "tag", cta: "cta", stamp: "stamp_text", list: "body", body: "body" }, BASE: Record<Cls, string> = { head: "subhead", tag: "tag", cta: "cta", stamp: "stamp_text", list: "body", body: "body" };
   for (const b of free) {
     if (used.has(b) || b.role.furniture) continue;
-    if (b.text.trim().length <= 3 || (b.role.static && b.y >= 1130)) { parts.push(`<div style="${boxCss(b, spec, bgHex)}">${esc(b.text)}</div>`); continue; }
+    // short boxed labels ("QUIZ", "A") are fixed template text
+    if (b.text.trim().length <= 3 || (b.role.static && b.y >= 1130) || (b.boxed && b.text.trim().length <= 12 && b.text.trim().split(/\s+/).length <= 2 && b.px <= 0.6 * boxedMax)) { parts.push(`<div style="${boxCss(b, spec, bgHex)}">${esc(b.text)}</div>`); continue; }
     // copy the spec has no slot for: it becomes an optional slot, so the template keeps that line instead of freezing or losing it
     if (extra.length >= 2 || b.boxed) continue;
     const bc = blockClass(b); let name = BASE[bc], n = 1; while (taken.has(name)) name = `${BASE[bc]}_${++n}`; taken.add(name);

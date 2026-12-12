@@ -31,7 +31,7 @@ export const PAGE_SCRIPT = String.raw`
   function subst(root, vars) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let n; while ((n = w.nextNode())) {
-      if (n.nodeValue.includes("{{")) n.nodeValue = n.nodeValue.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+      if (n.nodeValue.includes("{{")) n.nodeValue = n.nodeValue.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? String(vars[k]) : /^(idx|total)2$/.test(k) && k.slice(0, -1) in vars ? String(vars[k.slice(0, -1)]).padStart(2, "0") : m));
     }
   }
   // Bounds of the text itself (not the box), so a wide box can't hide text running into the margin.

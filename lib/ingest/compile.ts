@@ -18,6 +18,7 @@ import { assertCredits } from "../llm/preflight";
 import { editedTemplates } from "./kitlog";
 import { analyseLookbook } from "./anatomy";
 import { makePlate } from "./plate";
+import { identifyFonts } from "./fontid";
 import { buildTypeScale, describeTypeScale, applyTypeScale, auditDetails, typeSpecimens } from "./typescale";
 import { polishStamps, enforceClearance, clearStaticText, hygieneExempt, hygieneType, alignRows, symmetricColumn, floorTextSizes, addEdgeBands, harmoniseFurniture, enforceBackdropContrast, liftSlots, dedupeFurniture, nowrapPlaceholders, thickenRuledLines, rulerGrid, usesGrid, ruledLineHeights, snapToRuledGrid, leftAlignStray, anchorLeft, balanceVertical } from "./polish";
 import { verticalLines, diffLines, verticalLineOverride, lineOpacity } from "./decor";
@@ -70,6 +71,8 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
       for (const a of here) { const f = chosen.get(a.id); if (!f) continue; const g = await extractGeometry(lb.source_path, p, info, f); if (g && g.words.length) geoBy.set(a.id, g); }
     } catch (e: any) { warnings.push(`Geometry extraction failed on page ${p}: ${String(e.message).slice(0, 100)}`); }
   }
+  // fonts the PDF reader could not name (Type 3 fonts on older poppler) are identified by measuring text widths in the brand's fonts
+  try { const fid = await identifyFonts([...geoBy.values()], spec, dir); if (fid.identified || fid.unsure) repairs.push(`font identification: ${fid.identified} line(s) identified by measurement, ${fid.unsure} undecided`); } catch (e: any) { warnings.push(`Font identification skipped (${String(e.message).slice(0, 100)}).`); }
   const geoFor = (a: { id: string }) => geoBy.get(a.id);
   for (const a of spec.archetypes) if (!geoFor(a)) warnings.push(`No measurable geometry for "${a.id}" (post location unknown or no text layer): fidelity uses the vision judge only.`);
   // brand mark: crop the real logo from the PDF instead of letting the model redraw it

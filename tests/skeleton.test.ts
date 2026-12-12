@@ -22,7 +22,7 @@ describe("skeleton kit from measured geometry", () => {
     expect(out.fail).toBeUndefined();
     expect(out.sample_slots).toEqual({ kicker: "KICKER TEXT", headline: "Big idea", subtitle: "A supporting sentence that explains." });
     expect(out.html).toContain('data-furniture="slide counter"');
-    expect(out.html).toContain("{{idx}} / {{total}}");
+    expect(out.html).toContain("{{idx2}} / {{total2}}"); // the sample counter is zero-padded ("01 / 05"), so the template keeps that format
     expect(validateKitStatic({ css: "x{}", archetypes: [{ id: "a", html: out.html, sample_slots: out.sample_slots }] }, s)).toEqual([]);
   });
   it('"subtitle" is body copy, not a headline', () => expect(slotClass({ name: "subtitle", kind: "body" })).toBe("body"));

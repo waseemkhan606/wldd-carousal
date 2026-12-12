@@ -17,6 +17,28 @@ async function browser(): Promise<Browser> {
   }
   return g.__browser;
 }
+/** Width and ink coverage (fraction of dark pixels in a w x h box) of text in the brand's own fonts. Used at ingest to identify fonts by measurement. */
+export async function measureTextProfiles(probeHtml: string, items: { text: string; family: string; weight: number; size: number; w: number; h: number }[]): Promise<{ width: number; ink: number }[]> {
+  const ctx = await (await browser()).newContext({ viewport: { width: 400, height: 300 } });
+  try {
+    const page = await ctx.newPage();
+    await page.route(/^https?:/, (r) => r.abort());
+    await page.goto("file://" + probeHtml);
+    return await page.evaluate(async (its) => {
+      const out: { width: number; ink: number }[] = [];
+      for (const it of its) {
+        const f = `${it.weight} ${it.size}px "${it.family}"`; try { await document.fonts.load(f, it.text); } catch { /* unknown face: falls back, caught by the caller's tolerance */ }
+        const cv = document.createElement("canvas"); cv.width = Math.max(8, Math.ceil(it.w)); cv.height = Math.max(8, Math.ceil(it.h));
+        const c = cv.getContext("2d", { willReadFrequently: true })!; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = "#000"; c.font = f; c.textBaseline = "middle";
+        const width = c.measureText(it.text).width; c.fillText(it.text, 0, cv.height / 2);
+        const d = c.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++;
+        out.push({ width, ink: n / (cv.width * cv.height) });
+      }
+      return out;
+    }, items);
+  } finally { await ctx.close(); }
+}
+
 export async function closeBrowser() {
   if (g.__browser) { await (await g.__browser).close(); g.__browser = undefined; g.__pages = undefined; }
 }
