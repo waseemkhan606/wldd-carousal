@@ -87,7 +87,13 @@ export function classify(blocks: SBlock[], shapes: GShape[]): SkBlock[] {
 }
 
 const nearestColor = (hex: string, spec: StyleSpec) => [...spec.colors].sort((a, b) => dist(a.hex, hex) - dist(b.hex, hex))[0];
-const fontRole = (name: string | undefined, spec: StyleSpec) => spec.fonts.find((f) => name && (squash(f.family) === squash(name) || squash(f.family).includes(squash(name)) || squash(name).includes(squash(f.family)))) ?? spec.fonts[0];
+/** The spec font for a measured font name. Older poppler (the server's) reports no name for Type 3 fonts, so an unknown name falls back to the font the look book assigns to that kind of text (HEADLINES / TAGS / BODY), never blindly to the first font. */
+const fontRole = (name: string | undefined, spec: StyleSpec, kind?: string) => {
+  const hit = spec.fonts.find((f) => name && (squash(f.family) === squash(name) || squash(f.family).includes(squash(name)) || squash(name).includes(squash(f.family))));
+  if (hit) return hit;
+  const want = kind === "headline" ? /head|title|display|number|stat|hero/i : kind === "tag" || kind === "counter" ? /tag|label|mono|code|math|caption/i : /body|text|copy|paragraph|sans/i;
+  return spec.fonts.find((f) => want.test([f.role, ...(f.roles ?? [])].join(" "))) ?? spec.fonts[0];
+};
 
 /** One archetype's HTML from its measured geometry. `bgToken` is the archetype's background colour token. */
 export function skeletonFor(g: PageGeometry, spec: StyleSpec, bgToken: string, visible: (b: SBlock) => string | undefined = () => undefined): Skeleton {
@@ -104,7 +110,7 @@ export function skeletonFor(g: PageGeometry, spec: StyleSpec, bgToken: string, v
     if (!multi && b.align === "left") width = Math.max(width, Math.min(1080 - 60 - b.x, 1080 - b.x - 60));
     if (!multi && b.align === "right") { left = 60; width = b.x + b.w - 60 + 0; }
     if (!multi && b.align === "center") { const half = Math.min(b.x + b.w / 2, 1080 - (b.x + b.w / 2)) - 60; left = b.x + b.w / 2 - half; width = half * 2; }
-    const fr = fontRole(b.font, spec);
+    const fr = fontRole(b.font, spec, b.role.kind);
     const bgc = nearestColor(b.boxed?.fill ?? bgHex, spec);
     const ink = b.visible ?? b.color; // ink as painted (alpha applied), vs the PDF's nominal colour
     const fit = bestInk(ink, b.color, bgc.hex, spec);
@@ -195,7 +201,7 @@ function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
     const m = spec.layout.margins_px, mg = typeof m === "number" ? { top: m, right: m, bottom: m, left: m } : m;
     top = Math.max(top, mg.top); left = Math.max(left, mg.left); width = Math.max(Math.min(width, 1080 - mg.right - left), Math.min(b.w, 1080 - mg.right - left));
   }
-  const fr = fontRole(b.font, spec), bgc = nearestColor(b.boxed?.fill ?? bgHex, spec), fit = bestInk(b.visible ?? b.color, b.color, bgc.hex, spec);
+  const fr = fontRole(b.font, spec, b.role.kind), bgc = nearestColor(b.boxed?.fill ?? bgHex, spec), fit = bestInk(b.visible ?? b.color, b.color, bgc.hex, spec);
   const wt = b.weight && fr.weights.length ? fr.weights.reduce((p, q) => (Math.abs(q - b.weight!) < Math.abs(p - b.weight!) ? q : p)) : undefined; // only a weight the brand font really has
   const bottomLimit = 1350 - (typeof spec.layout.margins_px === "number" ? spec.layout.margins_px : spec.layout.margins_px.bottom), hMax = Math.max(pitch * b.lines.length, b.maxH), h = b.rotationDeg ? hMax : Math.max(pitch * b.lines.length, Math.min(hMax, bottomLimit - Math.max(top, 0)));
   const colour = fit.alpha < 100 ? `color-mix(in srgb, var(${colorVar(fit.token)}) ${fit.alpha}%, transparent)` : `var(${colorVar(fit.token)})`;
