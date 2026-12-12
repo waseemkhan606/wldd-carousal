@@ -37,7 +37,7 @@ describe("llm router", () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("slow down", { status: 429 })).mockResolvedValueOnce(gemOk('{"a":3}'));
     const r = await llmCall(req);
     expect(r.usage.provider).toBe("gemini"); expect(r.usage.fallbackUsed).toBe(true); expect(r.usage.outTokens).toBe(150);
-    expect(r.usage.costUsd).toBeCloseTo((1000 * 0.3 + 150 * 2.5) / 1e6, 8);
+    expect(r.usage.costUsd).toBeCloseTo((1000 * 0.75 + 150 * 3.75) / 1e6, 8);
     expect(urls(f)[1]).not.toContain("gem-secret-key"); // key travels in a header, not the URL
   });
   it("schema-invalid after repair falls back; repair budget is not reused on fallback", async () => {

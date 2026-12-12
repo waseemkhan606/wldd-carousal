@@ -62,10 +62,10 @@ Tiers are set in **Settings** (OpenRouter model IDs, with Gemini direct as the f
 
 | Tier | Default | Used for |
 |---|---|---|
-| `vision_strong` | Gemini 2.5 Pro | reading the look book (once per brand) |
-| `kit_strong` | Gemini 2.5 Pro | building the slide templates (once per brand) |
-| `text_strong` | Gemini 2.5 Pro | copy, repair, regeneration, cover direction |
-| `text_cheap` / `vision_cheap` | Gemini 2.5 Flash | checklist review, fidelity judging, picking the best cover |
+| `vision_strong` | Gemini 3.1 Pro (preview) | reading the look book (once per brand) |
+| `kit_strong` | Gemini 3.1 Pro (preview) | building the slide templates (once per brand) |
+| `text_strong` | Gemini 3.1 Pro (preview) | copy, repair, regeneration, cover direction |
+| `text_cheap` / `vision_cheap` | Gemini 3.6 Flash | checklist review, fidelity judging, picking the best cover |
 
 Costs come from OpenRouter's reported cost (the Gemini fallback is priced from the table in Settings), shown in rupees and dollars before and after every run. The app checks that your key has enough credit **before** starting a paid step, and a failed or interrupted ingest never pays twice: the saved spec and templates are reused.
 

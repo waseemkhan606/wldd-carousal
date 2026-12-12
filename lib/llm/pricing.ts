@@ -5,6 +5,8 @@ import { getJson, setJson } from "../db/settings";
 export type Price = { in: number; out: number; cached_in: number; source: string; checked: string };
 
 export const DEFAULT_PRICING: Record<string, Price> = {
+  "gemini-3.1-pro-preview": { in: 2, out: 12, cached_in: 0.2, source: "OpenRouter model list (google/gemini-3.1-pro-preview)", checked: "2026-12-12" },
+  "gemini-3.6-flash": { in: 0.75, out: 3.75, cached_in: 0.075, source: "OpenRouter model list (google/gemini-3.6-flash)", checked: "2026-12-12" },
   "gemini-2.5-pro": { in: 1.25, out: 10, cached_in: 0.125, source: "https://ai.google.dev/gemini-api/docs/pricing (≤200k prompt tier; matches OpenRouter list)", checked: "2026-11-25" },
   "gemini-2.5-flash": { in: 0.3, out: 2.5, cached_in: 0.03, source: "https://ai.google.dev/gemini-api/docs/pricing (matches OpenRouter list)", checked: "2026-11-25" },
   "gemini-2.5-flash-lite": { in: 0.1, out: 0.4, cached_in: 0.01, source: "https://ai.google.dev/gemini-api/docs/pricing (matches OpenRouter list)", checked: "2026-11-25" },
