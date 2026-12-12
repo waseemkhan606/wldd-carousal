@@ -18,7 +18,7 @@ import { assertCredits } from "../llm/preflight";
 import { editedTemplates } from "./kitlog";
 import { analyseLookbook } from "./anatomy";
 import { makePlate } from "./plate";
-import { identifyFonts } from "./fontid";
+import { identifyFonts, measureTracking } from "./fontid";
 import { selfCheck } from "./verify";
 import { buildTypeScale, describeTypeScale, applyTypeScale, auditDetails, typeSpecimens } from "./typescale";
 import { polishStamps, enforceClearance, clearStaticText, hygieneExempt, hygieneType, alignRows, symmetricColumn, floorTextSizes, addEdgeBands, harmoniseFurniture, enforceBackdropContrast, liftSlots, dedupeFurniture, nowrapPlaceholders, thickenRuledLines, rulerGrid, usesGrid, ruledLineHeights, snapToRuledGrid, leftAlignStray, anchorLeft, balanceVertical } from "./polish";
@@ -74,6 +74,22 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
   }
   // fonts the PDF reader could not name (Type 3 fonts on older poppler) are identified by measuring text widths in the brand's fonts
   try { const fid = await identifyFonts([...geoBy.values()], spec, dir); if (fid.identified || fid.unsure) repairs.push(`font identification: ${fid.identified} line(s) identified by measurement, ${fid.unsure} undecided`); } catch (e: any) { warnings.push(`Font identification skipped (${String(e.message).slice(0, 100)}).`); }
+  try { const n = await measureTracking([...geoBy.values()], spec, dir); if (n) repairs.push(`letter-spacing measured on ${n} line(s) from the PDF's real text widths`); } catch (e: any) { warnings.push(`Letter-spacing measurement skipped (${String(e.message).slice(0, 100)}).`); }
+  // The sample posts are the ground truth for where text may sit: if they place text closer to an edge than the spec's (model-guessed) safe
+  // margin, the margin is wrong, and keeping it would push every measured block away from where the look book puts it.
+  if (!(opts.reuse || process.env.KIT_REUSE)) {
+    const ls = [...geoBy.values()].flatMap((g) => g.lines).filter((l) => l.text.trim() && !l.rotationDeg);
+    if (ls.length >= 3) {
+      const m0 = spec.layout.margins_px, cur = typeof m0 === "number" ? { top: m0, right: m0, bottom: m0, left: m0 } : { ...m0 };
+      const got = { left: Math.min(...ls.map((l) => l.x)), top: Math.min(...ls.map((l) => l.y)), right: 1080 - Math.max(...ls.map((l) => l.x + l.w)), bottom: 1350 - Math.max(...ls.map((l) => l.y + l.h)) };
+      const next = { ...cur }; const changed: string[] = [];
+      for (const k of ["left", "top", "right", "bottom"] as const) if (got[k] < cur[k] - 4) { next[k] = Math.max(0, Math.floor(got[k])); changed.push(`${k} ${cur[k]}→${next[k]}`); }
+      if (changed.length) {
+        spec.layout.margins_px = next; repairs.push(`margins: the sample posts place text closer to the edge than the spec's safe margin (${changed.join(", ")}px); margins set to what the look book does`);
+        db().prepare("UPDATE lookbooks SET spec_json=? WHERE id=?").run(JSON.stringify(spec), lookbookId); await fs.writeFile(path.join(dir, "spec.json"), JSON.stringify(spec, null, 2)).catch(() => {});
+      }
+    }
+  }
   const geoFor = (a: { id: string }) => geoBy.get(a.id);
   for (const a of spec.archetypes) if (!geoFor(a)) warnings.push(`No measurable geometry for "${a.id}" (post location unknown or no text layer): fidelity uses the vision judge only.`);
   // brand mark: crop the real logo from the PDF instead of letting the model redraw it
@@ -131,9 +147,12 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
   if (skel) { // the sample shows copy lines the spec has no slot for: they become optional slots, so generation can fill them and nothing is lost
     const added: string[] = [];
     for (const [id, ex] of Object.entries(skel.extra)) { const a = spec.archetypes.find((x) => x.id === id); if (a) { a.slots.push(...ex); added.push(`${id}: ${ex.map((e) => e.name).join(", ")}`); } }
-    if (added.length) {
+    const relaxed: string[] = [];
+    for (const [id, names] of Object.entries(skel.unshown)) { const a = spec.archetypes.find((x) => x.id === id); if (a) for (const n of names) { const sl = a.slots.find((x) => x.name === n); if (sl && !sl.optional) { sl.optional = true; relaxed.push(`${id}: ${n}`); } } }
+    if (relaxed.length) { warnings.push(`The look book's sample posts do not show these slots, so they are optional in the templates: ${relaxed.join("; ")}.`); }
+    if (added.length || relaxed.length) {
       db().prepare("UPDATE lookbooks SET spec_json=? WHERE id=?").run(JSON.stringify(spec), lookbookId); await fs.writeFile(path.join(dir, "spec.json"), JSON.stringify(spec, null, 2)).catch(() => {});
-      warnings.push(`The look book's samples show text lines the style spec had no slot for. Added as optional slots: ${added.join("; ")}.`);
+      if (added.length) warnings.push(`The look book's samples show text lines the style spec had no slot for. Added as optional slots: ${added.join("; ")}.`);
     }
   }
   if (skel) { repairs.push(`skeleton: ${skel.covered.length}/${spec.archetypes.length} templates built from the PDF's measured layout (no model call)${skel.notes.length ? "; " + skel.notes.join("; ") : ""}`); if (skelUsable) progress("kit", `Built ${skel.covered.length} of ${spec.archetypes.length} templates from the measured layout`); }
@@ -167,7 +186,7 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
       if (sc > bestScore) { bestScore = sc; kit = c.kit; bestFrom = c.promptVersion; bestHasProblems = Object.values(r).some((x) => x.problems.length > 0); }
     }
   };
-  if (!stored) {
+  if (!(opts.reuse || process.env.KIT_REUSE)) {
     await scoreAll(cands, 0);
     if (bestScore < BAR && N > cands.length) { progress("kit", `First kit scored ${bestScore.toFixed(0)}, below ${BAR}: trying ${N - cands.length} more`); await assertCredits(Number(process.env.KIT_PREFLIGHT_USD ?? 1.0), "building more candidate templates"); const more = pick(await gen(N - cands.length)); await scoreAll(more, cands.length); cands = [...cands, ...more]; }
   }
@@ -332,9 +351,9 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
     const hf = harmoniseFurniture(A.archetypes, A.css); na += hf.length; for (const c of hf) alignLog.push(`coherence ${c}`);
     const th = thickenRuledLines(A.css); A.css = th.css; na += th.changed; if (th.changed) alignLog.push(`polish: ${th.changed} ruled-line gradient(s) thickened to 2px`);
     for (const a of A.archetypes) { const r = best.rendered[a.id]; if (!r) continue; if (exempt.align || ownerEdited.has(a.id) || geoFor(spec.archetypes.find((x) => x.id === a.id)!)) continue; /* sampled templates keep their measured alignment; a stated alignment rule is respected */ const o = leftAlignStray(a.html, r.diag, kindsOf(a.id)); a.html = o.html; if (o.slots.length) { stray[a.id] = o.slots; na += o.slots.length; alignLog.push(`polish ${a.id}: left-aligned ${o.slots.join(", ")}`); } }
-    { const proxies = A.archetypes.filter((a) => !ownerEdited.has(a.id)).map((a) => ({ id: a.id, html: a.html, isCover: /cover/i.test(a.id) || (!!spec.lookbook?.coverPage && spec.archetypes.find((x) => x.id === a.id)?.source_page === spec.lookbook.coverPage) }));
+    { const proxies = A.archetypes.filter((a) => !ownerEdited.has(a.id) && !skelIds.has(a.id)).map((a) => ({ id: a.id, html: a.html, isCover: /cover/i.test(a.id) || (!!spec.lookbook?.coverPage && spec.archetypes.find((x) => x.id === a.id)?.source_page === spec.lookbook.coverPage) }));
       const ch = hygieneType(proxies, kindsOf, exempt); proxies.forEach((p) => { A.archetypes.find((x) => x.id === p.id)!.html = p.html; }); na += ch.length; if (ch.length) alignLog.push(`hygiene: ${ch.join("; ")}`); }
-    for (const a of A.archetypes) { if (ownerEdited.has(a.id)) continue; const f = floorTextSizes(a.html, kindsOf(a.id)); a.html = f.html; na += f.changes.length; if (f.changes.length) alignLog.push(`polish ${a.id}: ${f.changes.join(', ')}`); }
+    for (const a of A.archetypes) { if (ownerEdited.has(a.id) || skelIds.has(a.id)) continue; /* measured sizes are the look book's own, however small */ const f = floorTextSizes(a.html, kindsOf(a.id)); a.html = f.html; na += f.changes.length; if (f.changes.length) alignLog.push(`polish ${a.id}: ${f.changes.join(', ')}`); }
     const grid = rulerGrid(A.css);
     for (const a of A.archetypes) { const r = best.rendered[a.id]; if (!r || ownerEdited.has(a.id) || !usesGrid(a.html, grid)) continue; const o = ruledLineHeights(a.html, r.diag, kindsOf(a.id), grid); a.html = o.html; if (o.changes.length) { na += o.changes.length; alignLog.push(`coherence ${a.id} (ruled paper ${grid.pitch}px): ${o.changes.join(", ")}`); } }
     if (na) { const e = await evalKit(A); best = e.ev; manifest = e.m; }
@@ -354,7 +373,7 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
       const o4 = mine ? skip() : balanceVertical(a.html, r.diag, spec, kinds, usesGrid(a.html, grid) ? grid.pitch : 0); a.html = o4.html;
       const o2 = mine ? skip() : polishStamps(a.html, kinds); a.html = o2.html;
       const o6 = dedupeFurniture(a.html, r.diag, kinds); a.html = nowrapPlaceholders(liftSlots(o6.html, kinds));
-      const o7 = await enforceBackdropContrast(a.html, r.png, r.diag, spec, kinds); a.html = o7.html;
+      const o7 = skelIds.has(a.id) ? { html: a.html, changes: [] as string[] } : await enforceBackdropContrast(a.html, r.png, r.diag, spec, kinds); a.html = o7.html;
       const all = [...oR.changes, ...oS.changes, ...o0.changes, ...o1.changes, ...o3.changes, ...o5.changes, ...o4.changes, ...o2.changes, ...o6.changes, ...o7.changes]; n += all.length; if (all.length) alignLog.push(`polish ${a.id}: ${all.join(", ")}`);
     }
     if (n) {

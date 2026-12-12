@@ -15,6 +15,7 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
   for (const l of g.lines) {
     if (!l.text.trim() || !/^#[0-9a-f]{6}$/i.test(l.color)) continue;
     const pad = l.layers ? Math.max(4, Math.round(0.07 * l.h)) : 4; // an offset shadow reaches beyond the measured box
+    const lm = new Uint8Array(W * H); // this line's own ink pixels (merged into the plate mask after the dot filter below)
     for (const col of new Set([l.color, ...(l.layers ?? [])])) {
     if (!/^#[0-9a-f]{6}$/i.test(col)) continue;
     const ink = rgb(col);
@@ -26,9 +27,27 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
         const o = (y * W + x) * ch, d = Math.abs(data[o] - ink[0]) + Math.abs(data[o + 1] - ink[1]) + Math.abs(data[o + 2] - ink[2]);
         const dBg = Math.abs(data[o] - data[bgO]) + Math.abs(data[o + 1] - data[bgO + 1]) + Math.abs(data[o + 2] - data[bgO + 2]);
         const dBgInk = Math.abs(data[bgO] - ink[0]) + Math.abs(data[bgO + 1] - ink[1]) + Math.abs(data[bgO + 2] - ink[2]); // text drawn at partial opacity sits between the background and the ink
-        if (dBg > 18 && d < Math.max(dBgInk * 0.95, 60)) mask[y * W + x] = 1;
+        if (dBg > 18 && d < Math.max(dBgInk * 0.95, 60)) lm[y * W + x] = 1;
       }
     }
+    }
+    {
+      const bx0 = Math.max(0, Math.floor(l.x) - pad), bx1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), by0 = Math.max(0, Math.floor(l.y) - pad), by1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad);
+      // Big type is made of large connected shapes; a pattern behind it (halftone dots, hatching) in the same colour is many tiny ones.
+      // Without this filter every dot inside the headline's box is "ink" and the pattern is wiped out under the whole headline.
+      if (l.estFontPx >= 60) {
+        const minArea = 0.01 * l.estFontPx * l.estFontPx, seen = new Uint8Array(W * H), stack: number[] = [];
+        for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
+          const i0 = y * W + x; if (!lm[i0] || seen[i0]) continue;
+          const comp: number[] = []; stack.push(i0); seen[i0] = 1;
+          while (stack.length) { const i = stack.pop()!; comp.push(i); const cx = i % W, cy = (i / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = cx + dx, yy = cy + dy; if (xx < bx0 || xx > bx1 || yy < by0 || yy > by1) continue; const j = yy * W + xx; if (lm[j] && !seen[j]) { seen[j] = 1; stack.push(j); } } }
+          if (comp.length < minArea) for (const i of comp) lm[i] = 0;
+        }
+      }
+      for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (lm[y * W + x]) mask[y * W + x] = 1;
+    }
+    {
+    const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad);
     // 2px halo: anti-aliased edges
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (mask[y * W + x] === 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const yy = y + dy, xx = x + dx; if (yy >= y0 && yy <= y1 && xx >= x0 && xx <= x1 && !mask[yy * W + xx]) mask[yy * W + xx] = 2; }
     }

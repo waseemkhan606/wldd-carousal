@@ -47,7 +47,7 @@ export function toBlocks(lines0: GLine[], shapes: GShape[] = []): SBlock[] {
       const gap = l.y - (last.y + last.h);
       const sameStyle = last.font === l.font && Math.abs(last.estFontPx - l.estFontPx) <= Math.max(2, 0.08 * l.estFontPx) && dist(last.color, l.color) < 70 && last.align === l.align;
       const aligned = l.align === "center" ? Math.abs(last.x + last.w / 2 - (l.x + l.w / 2)) < 16 : l.align === "right" ? Math.abs(last.x + last.w - (l.x + l.w)) < 14 : Math.abs(last.x - l.x) < 14;
-      return sameStyle && aligned && boxOf(last) === boxOf(l) && gap > -0.4 * l.h && gap < 0.6 * l.h;
+      return sameStyle && aligned && boxOf(last) === boxOf(l) && gap > -0.65 * l.h && gap < 0.6 * l.h;
     });
     if (g) g.push(l); else groups.push([l]);
   }
@@ -80,6 +80,7 @@ export function classify(blocks: SBlock[], shapes: GShape[]): SkBlock[] {
     else if (b.y >= 1130 && b.px <= 0.45 * maxPx && !boxed) role = { name: "", kind: "static", static: true };
     else if (boxed && b.text.length <= 4 && b.px <= 0.5 * maxPx && boxes.filter((s) => inside(b, s)).length && body.filter((o) => inside(o, boxed)).length === 1 && b.w < 60) role = { name: nm("label"), kind: "tag" };
     else if (boxed && b.y < 200 && b.px <= 0.35 * maxPx && b.text.split(/\s+/).length <= 8 && body.filter((o) => inside(o, boxed)).length <= 2) role = { name: nm("tag"), kind: "tag" }; // a slip / pill label at the top
+    else if (boxed && b.y > 1000 && b.px <= 0.35 * maxPx && b.text.split(/\s+/).length <= 4 && body.filter((o) => inside(o, boxed)).length === 1) role = { name: nm("cta"), kind: "cta" }; // a button / pill at the foot
     else if (boxed) role = { name: nm(body.filter((o) => inside(o, boxed)).length > 1 && b.px < 0.6 * maxPx && b.text.length < 3 ? "marker" : b.text.length < 24 && b.align !== "left" ? "stamp_text" : "option"), kind: "body" };
     else if (b === headline && b.px >= 0.3 * maxPx) role = { name: nm("headline"), kind: "headline" };
     else if (b.y < 200 && b.px <= 0.35 * maxPx && b.text.split(/\s+/).length <= 8) role = { name: nm("tag"), kind: "tag" };
@@ -194,7 +195,8 @@ type Placed = { top: number; left: number; width: number; height: number; css: s
 /** Absolute box + typography for a block (shared by slots, furniture and static text). */
 function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
   const multi = b.lines.length > 1, pitch = b.pitch || b.px * 1.12, lh = b.pitch ? b.pitch / b.px : 1.12;
-  let top = b.lines[0].y + b.lines[0].h / 2 - pitch / 2; const slack = multi ? Math.max(b.px * 0.6, b.w * 0.06) : b.px * 0.6;
+  // a multi-line block is only as wide as its longest measured line (plus a little), so the text wraps where the look book wraps it
+  let top = b.lines[0].y + b.lines[0].h / 2 - pitch / 2; const slack = multi ? Math.max(b.px * 0.15, b.w * 0.04) : b.px * 0.6;
   let left = b.x, width = b.w + slack;
   if (b.align === "center") left = b.x - slack / 2; else if (b.align === "right") left = b.x - slack;
   if (!multi && b.align === "left") width = Math.max(width, 1080 - 60 - b.x);
@@ -223,7 +225,7 @@ function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
 const corner = (position: string) => ({ right: /right/i.test(position), bottom: /bottom|foot/i.test(position) });
 
 /** One archetype from its geometry and the spec's slots/furniture. Returns null (with a reason) when the geometry can't honour the spec. */
-export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, visible: (b: SBlock) => string | undefined, logo?: { what: string; box: { x: number; y: number; w: number; h: number } } | null, plate?: string): { html: string; sample_slots: Record<string, string>; extra: SlotDef[] } | { fail: string } {
+export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, visible: (b: SBlock) => string | undefined, logo?: { what: string; box: { x: number; y: number; w: number; h: number } } | null, plate?: string): { html: string; sample_slots: Record<string, string>; extra: SlotDef[]; unshown: string[] } | { fail: string } {
   const bgHex = spec.colors.find((c) => c.token === a.background_token)?.hex ?? "#FFFFFF";
   const noFont = g.lines.filter((l) => !l.font).length;
   if (g.lines.length && noFont / g.lines.length > 0.3) return { fail: `the PDF reader did not report fonts for ${noFont} of ${g.lines.length} text lines` };
@@ -282,12 +284,21 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
   const blocksUsed = [...blockTaken].map((i) => byY[i]);
   const bottom = Math.max(...blocksUsed.map((b) => b.y + b.h), 0);
   const donor = blocksUsed.find((b) => blockClass(b) === "body") ?? blocksUsed[blocksUsed.length - 1];
+  const unshown: string[] = []; // required slots the sample post does not show: they become optional (generation may leave them out)
   for (const { s, i } of missing) {
+    if (!s.optional) unshown.push(s.name);
     // a slot the sample has no text for is still placed (under the content, styled like the same kind of text): losing the whole template for it is worse
     if (!donor) return { fail: "no text blocks to model the optional slot on" };
     // optional slot with no counterpart in this sample: room under the content, styled like the body text
-    const same = blocksUsed.find((b) => blockClass(b) === slotClass(s)) ?? donor;
-    const height = r(Math.min(same.px * 2.6, 200)), top = Math.min(bottom + 28, 1290 - height), left = Math.max(60, r(same.x)), width = Math.max(300, 1020 - left);
+    // style from a block of the same kind; with none, a headline slot borrows the largest text and every other kind the smallest non-headline text, never the headline's size
+    const sc0 = slotClass(s), small = [...blocksUsed].filter((b) => blockClass(b) !== "head").sort((p, q) => p.px - q.px)[0];
+    const same = blocksUsed.find((b) => blockClass(b) === sc0) ?? (sc0 === "head" ? [...blocksUsed].sort((p, q) => q.px - p.px)[0] : (sc0 === "body" ? donor : small ?? donor));
+    const height = r(Math.min(same.px * 2.6, 200)), left = Math.max(60, r(same.x)), width = Math.max(300, 1020 - left);
+    // the nearest free band to "under the content": not on top of any measured text or box (a slot dropped onto the sample's own elements is junk)
+    const taken = [...all.filter((o) => !o.role.furniture).map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h })), ...g.shapes.filter((x) => x.w > 60 && x.h > 30 && !(x.w > 1000 && x.h > 1200)).map((x) => ({ x: x.x, y: x.y, w: x.w, h: x.h }))];
+    const clash = (y: number) => taken.some((t) => t.x < left + width && t.x + t.w > left && t.y < y + height + 8 && t.y + t.h > y - 8);
+    const want = Math.min(bottom + 28, 1290 - height); let top = want;
+    if (clash(want)) { let bestY: number | null = null; for (let y = 40; y <= 1290 - height; y += 10) if (!clash(y) && (bestY === null || Math.abs(y - want) < Math.abs(bestY - want))) bestY = y; if (bestY !== null) top = bestY; }
     const css = boxCss(same, spec, bgHex).replace(/left:-?\d+px;top:-?\d+px;width:-?\d+px;height:-?\d+px/, `left:${left}px;top:${r(top)}px;width:${width}px;height:${height}px`);
     parts.push(`<div data-slot="${s.name}" data-max-size="${same.px}" data-min-size="${Math.max(14, r(same.px * 0.55))}" style="${css}"></div>`);
   }
@@ -305,7 +316,7 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
     // short boxed labels ("QUIZ", "A") are fixed template text
     if (b.text.trim().length <= 3 || (b.role.static && b.y >= 1130) || (b.boxed && b.text.trim().length <= 12 && b.text.trim().split(/\s+/).length <= 2 && b.px <= 0.6 * boxedMax)) { parts.push(`<div style="${boxCss(b, spec, bgHex)}">${esc(b.text)}</div>`); continue; }
     // copy the spec has no slot for: it becomes an optional slot, so the template keeps that line instead of freezing or losing it
-    if (extra.length >= 2 || b.boxed) continue;
+    if (extra.length >= 4) continue;
     const bc = blockClass(b); let name = BASE[bc], n = 1; while (taken.has(name)) name = `${BASE[bc]}_${++n}`; taken.add(name);
     const words = b.text.trim().split(/\s+/).length;
     extra.push({ name, kind: KIND[bc], max_words: Math.max(4, Math.ceil(words * 1.6)), max_chars: Math.max(24, Math.ceil(b.text.length * 1.7)), optional: true });
@@ -316,22 +327,22 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
     const fc = s.fill ? nearestColor(s.fill, spec) : undefined, sc = s.stroke ? nearestColor(s.stroke, spec) : undefined;
     return `<div style="position:absolute;left:${r(s.x)}px;top:${r(s.y)}px;width:${r(s.w)}px;height:${r(s.h)}px;${fc ? `background:var(${colorVar(fc.token)});` : ""}${sc ? `border:3px solid var(${colorVar(sc.token)});` : ""}${s.rotationDeg ? `transform:rotate(${s.rotationDeg}deg);` : ""}"></div>`;
   });
-  return { html: `<div class="slide" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(a.background_token)})">\n  ${plate ? `<img src="${plate}" alt="" style="position:absolute;left:0;top:0;width:1080px;height:1350px;display:block">` : shapes.join("\n  ")}\n  ${parts.join("\n  ")}\n</div>`, sample_slots: sample, extra };
+  return { html: `<div class="slide" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(a.background_token)})">\n  ${plate ? `<img src="${plate}" alt="" style="position:absolute;left:0;top:0;width:1080px;height:1350px;display:block">` : shapes.join("\n  ")}\n  ${parts.join("\n  ")}\n</div>`, sample_slots: sample, extra, unshown };
 }
 
-export type SkelKit = { kit: KitOutput; covered: string[]; missing: string[]; notes: string[]; extra: Record<string, SlotDef[]> };
+export type SkelKit = { kit: KitOutput; covered: string[]; missing: string[]; notes: string[]; extra: Record<string, SlotDef[]>; unshown: Record<string, string[]> };
 /** Every archetype that has measured geometry and can honour the spec; the rest are left for the model. No model call here. */
 export async function skeletonKit(spec: StyleSpec, geoOf: (id: string) => PageGeometry | undefined, logo?: { what: string; box: { x: number; y: number; w: number; h: number } } | null, plates?: Map<string, string>): Promise<SkelKit> {
-  const archetypes: KitOutput["archetypes"] = [], covered: string[] = [], missing: string[] = [], notes: string[] = [], extra: Record<string, SlotDef[]> = {};
+  const archetypes: KitOutput["archetypes"] = [], covered: string[] = [], missing: string[] = [], notes: string[] = [], extra: Record<string, SlotDef[]> = {}, unshown: Record<string, string[]> = {};
   for (const a of spec.archetypes) {
     const g = geoOf(a.id);
     if (!g) { missing.push(a.id); notes.push(`${a.id}: no sample geometry`); continue; }
     const raw = await sharp(g.referencePng).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const out = skeletonForSpec(g, spec, a, (b) => inkColor(raw.data, raw.info.width, b), logo, plates?.get(a.id));
     if ("fail" in out) { missing.push(a.id); notes.push(`${a.id}: ${out.fail}`); continue; }
-    archetypes.push({ id: a.id, html: out.html, sample_slots: out.sample_slots }); covered.push(a.id); if (out.extra.length) extra[a.id] = out.extra;
+    archetypes.push({ id: a.id, html: out.html, sample_slots: out.sample_slots }); covered.push(a.id); if (out.extra.length) extra[a.id] = out.extra; if (out.unshown.length) unshown[a.id] = out.unshown;
   }
-  return { kit: { css: "[data-slot] em{font-style:inherit;font-weight:inherit}", archetypes }, covered, missing, notes, extra };
+  return { kit: { css: "[data-slot] em{font-style:inherit;font-weight:inherit}", archetypes }, covered, missing, notes, extra, unshown };
 }
 
 

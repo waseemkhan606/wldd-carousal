@@ -48,3 +48,30 @@ export async function identifyFonts(geos: PageGeometry[], spec: StyleSpec, lookb
     return { identified, unsure };
   } finally { await fs.rm(probe, { force: true }); }
 }
+
+/**
+ * Letter-spacing of every line whose font is known: the PDF line's real width against the same text set in the brand font at the
+ * measured size and weight (drawn in the browser). Designs set tracking all the time (0.02em on a body, 0.1em on a headline); without
+ * it a template's text is narrower than the look book's and wraps in other places. Lines that already carry a measured spacing are left.
+ */
+export async function measureTracking(geos: PageGeometry[], spec: StyleSpec, lookbookDir: string): Promise<number> {
+  const css = await fs.readFile(path.join(lookbookDir, "fonts", "fonts.css"), "utf8").catch(() => "");
+  if (!css) return 0;
+  const fontOf = (name?: string) => spec.fonts.find((f) => !!name && [f.family, f.google_fonts_family ?? ""].some((n) => n && (squash(n) === squash(name) || squash(n).includes(squash(name)) || squash(name).includes(squash(n)))));
+  const todo: { line: Line; family: string; weight: number }[] = [];
+  for (const g of geos) for (const l of g.lines) {
+    if (l.lsPx !== undefined || l.tracked || l.rotationDeg || l.text.trim().length < 3 || l.estFontPx < 8) continue;
+    const f = fontOf(l.font); if (!f) continue;
+    const ws = f.weights.length ? f.weights : [400], weight = l.weight && ws.includes(l.weight) ? l.weight : ws.includes(400) ? 400 : ws[0];
+    todo.push({ line: l, family: f.google_fonts_family ?? f.family, weight });
+  }
+  if (!todo.length) return 0;
+  const probe = path.join(lookbookDir, "_trackprobe.html");
+  await fs.writeFile(probe, `<!doctype html><meta charset="utf-8"><style>${css.replace(/\.\.\/fonts\//g, "fonts/")}</style><body></body>`);
+  try {
+    const bmp = await renderTextBitmaps(probe, todo.map(({ line, family, weight }) => ({ text: line.text.replace(/\s+/g, " ").trim(), family, weight, size: line.estFontPx, w: line.w + 16, h: line.h + 16, fit: line.w })));
+    let n = 0;
+    todo.forEach(({ line }, i) => { const ls = bmp[i]?.ls; if (typeof ls === "number" && Math.abs(ls) > 0.012 * line.estFontPx && Math.abs(ls) < 0.2 * line.estFontPx) { line.lsPx = Math.round(ls * 100) / 100; n++; } });
+    return n;
+  } finally { await fs.rm(probe, { force: true }); }
+}

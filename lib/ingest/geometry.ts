@@ -113,7 +113,7 @@ export function pickFrames(frames: Frame[], archs: { id: string; purpose: string
  * nearly coincide (offset under ~0.25 of the line height) are one word: keep the copy the PDF draws last (the top layer, the one
  * that carries the visible colour) and rebuild the lines from what remains.
  */
-function collapseEchoes(words: GWord[], linesRaw: { box: Box; words: GWord[] }[]) {
+export function collapseEchoes(words: GWord[], linesRaw: { box: Box; words: GWord[] }[]) {
   const drop = new Set<GWord>();
   for (let i = 0; i < words.length; i++) {
     if (drop.has(words[i])) continue;
@@ -130,11 +130,23 @@ function collapseEchoes(words: GWord[], linesRaw: { box: Box; words: GWord[] }[]
   }
   if (!drop.size) return;
   const keep = words.filter((w) => !drop.has(w)); words.length = 0; words.push(...keep);
+  // Words that had copies were taken from whichever copy was drawn last, and each copy splits the text into lines its own way
+  // ("BIJLI SOORAJ" in one copy, "BIJLI" / "SOORAJ" in the next): rebuild their lines by row and gap. Other words keep their lines.
+  const echoed = new Set(words.filter((w) => w.echoes));
+  const boxOf = (ws: GWord[]): Box => { const x0 = Math.min(...ws.map((w) => w.x)), y0 = Math.min(...ws.map((w) => w.y)), x1 = Math.max(...ws.map((w) => w.x + w.w)), y1 = Math.max(...ws.map((w) => w.y + w.h)); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
   for (let k = linesRaw.length - 1; k >= 0; k--) {
-    const l = linesRaw[k], rest = l.words.filter((w) => !drop.has(w));
+    const l = linesRaw[k], rest = l.words.filter((w) => !drop.has(w) && !echoed.has(w));
     if (!rest.length) { linesRaw.splice(k, 1); continue; }
-    if (rest.length !== l.words.length) { const x0 = Math.min(...rest.map((w) => w.x)), y0 = Math.min(...rest.map((w) => w.y)), x1 = Math.max(...rest.map((w) => w.x + w.w)), y1 = Math.max(...rest.map((w) => w.y + w.h)); l.words = rest; l.box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+    if (rest.length !== l.words.length) { l.words = rest; l.box = boxOf(rest); }
   }
+  const rows: GWord[][] = [];
+  for (const w of [...echoed].sort((p, q) => p.y + p.h / 2 - (q.y + q.h / 2))) {
+    const cy = w.y + w.h / 2;
+    const row = rows.find((r) => { const rc = r.reduce((t, o) => t + o.y + o.h / 2, 0) / r.length, rh = Math.max(...r.map((o) => o.h), w.h); return Math.abs(rc - cy) <= 0.3 * rh && r.some((o) => Math.max(o.x - (w.x + w.w), w.x - (o.x + o.w)) <= 1.0 * Math.max(o.h, w.h)); });
+    if (row) row.push(w); else rows.push([w]);
+  }
+  for (const r of rows) { r.sort((p, q) => p.x - q.x); linesRaw.push({ box: boxOf(r), words: r }); }
+  linesRaw.sort((p, q) => p.box.y - q.box.y || p.box.x - q.box.x);
 }
 
 /** Patterned artwork (halftone dots, hatching) is hundreds of tiny shapes: keep the largest ones, in their painting order, never just the first. */
@@ -174,28 +186,37 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
     markAlignment(lines);
     // every colour a line is painted in (fill, outline, offset shadow): each text layer is its own set of glyphs with its own paint
     for (const l of lines) {
-      const pad = Math.max(6, 0.12 * l.h), cols = new Map<string, number>();
-      for (const q of glyphPts) { if (!q.fill) continue; const x = (q.x - offsetX) * scale, y = (q.y - offsetPt) * scale; if (x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad * 2) cols.set(q.fill, (cols.get(q.fill) ?? 0) + 1); }
-      if (cols.size > 1) l.layers = [...cols.keys()];
+      const pad = Math.max(6, 0.12 * l.h);
       // paint order of the glyphs inside the line's own box: bottom layer first, the visible fill last
       const nch = l.text.replace(/\s/g, "").length, cnt = new Map<string, number>();
-      const win = (q: { x: number; y: number; fill?: string }) => { const x = (q.x - offsetX) * scale, y = (q.y - offsetPt) * scale; return !!q.fill && x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad * 2; };
+      const win = (q: { x: number; y: number; fill?: string }) => { const x = (q.x - offsetX) * scale, y = (q.y - offsetPt) * scale; return !!q.fill && x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y + 0.5 * l.h && y <= l.y + 1.05 * l.h; }; // glyph origins sit on the baseline, ~0.75 of the line box down: a taller window catches the next row
       for (const q of glyphPts) if (win(q)) cnt.set(q.fill!, (cnt.get(q.fill!) ?? 0) + 1);
-      // a real text layer has one glyph per character of the line; colours with another count belong to neighbouring text inside the same tall box
-      const real = new Set([...cnt].filter(([, c]) => Math.abs(c - nch) <= 1).map(([k]) => k));
-      if (real.size > 1) l.layers = [...real]; else delete l.layers;
-      const own = glyphPts.filter((q) => real.has(q.fill ?? "") && win(q)).filter(() => true).filter((q) => { const x = (q.x - offsetX) * scale, y = (q.y - offsetPt) * scale; return q.fill && x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad * 2; });
-      const order: string[] = []; for (const q of own) { const i = order.indexOf(q.fill!); if (i >= 0) order.splice(i, 1); order.push(q.fill!); } // last appearance decides the order
-      if (order.length < 2) continue;
-      l.color = order[order.length - 1]; (l as GLine & { topFill?: string }).topFill = l.color;
-      // each lower layer's offset from the top layer: pair its glyph origins with the nearest top-layer glyph (exact, from the PDF)
+      // The visible fill is the last copy drawn; its glyph count is the line's glyph count. Every other copy (outline, shadow) has the same count,
+      // or a multiple of it when two copies share a colour (a black outline AND a black shadow).
+      const tol = Math.max(1, 0.4 * nch), lastAt = new Map<string, number>();
+      glyphPts.forEach((q, i) => { if (win(q)) lastAt.set(q.fill!, i); });
+      const top = [...cnt].filter(([, c]) => Math.abs(c - nch) <= tol).sort((p, q) => lastAt.get(q[0])! - lastAt.get(p[0])!)[0];
+      delete l.layers;
+      if (!top) continue;
+      const T = top[1], topG = glyphPts.map((q, i) => ({ q, i })).filter(({ q }) => q.fill === top[0] && win(q));
       const px = (q: { x: number; y: number }) => ({ x: (q.x - offsetX) * scale, y: (q.y - offsetPt) * scale });
-      const topG = own.filter((q) => q.fill === order[order.length - 1]).map(px), med = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)], fx: NonNullable<GLine["fx"]> = [];
-      for (const color of order.slice(0, -1)) {
-        const d = own.filter((q) => q.fill === color).map(px).map((g) => { const t = topG.reduce((m, c) => (Math.hypot(c.x - g.x, c.y - g.y) < Math.hypot(m.x - g.x, m.y - g.y) ? c : m), topG[0]); return t ? { dx: g.x - t.x, dy: g.y - t.y } : null; }).filter((v): v is { dx: number; dy: number } => !!v && Math.hypot(v.dx, v.dy) < 0.3 * l.h);
-        if (d.length) fx.push({ color, dx: med(d.map((v) => v.dx)), dy: med(d.map((v) => v.dy)) });
+      const topPts = topG.map(({ q }) => px(q)).sort((p, q) => p.x - q.x), med = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+      const found: { color: string; at: number; dx: number; dy: number }[] = [];
+      for (const [color, c] of cnt) {
+        if (color === top[0]) continue;
+        const k = Math.round(c / T); if (k < 1 || k > 3 || Math.abs(c - k * T) > k) continue; // not a copy of this line's text: neighbouring text in the same band
+        const gs = glyphPts.map((q, i) => ({ q, i })).filter(({ q }) => q.fill === color && win(q));
+        for (let piece = 0; piece < k; piece++) {
+          const part = gs.slice(Math.round((piece * gs.length) / k), Math.round(((piece + 1) * gs.length) / k)), pts = part.map(({ q }) => px(q)).sort((p, q) => p.x - q.x);
+          if (pts.length !== topPts.length) continue;
+          found.push({ color, at: part[0].i, dx: med(pts.map((g, j) => g.x - topPts[j].x)), dy: med(pts.map((g, j) => g.y - topPts[j].y)) });
+        }
       }
-      if (fx.length) l.fx = fx;
+      found.sort((p, q) => p.at - q.at);
+      const under = found.filter((f) => f.at < topG[0].i); // copies drawn before the fill are underneath it
+      if (!under.length) continue;
+      l.color = top[0]; (l as GLine & { topFill?: string }).topFill = top[0]; l.layers = [...new Set([...under.map((f) => f.color), top[0]])];
+      l.fx = under.map((f) => ({ color: f.color, dx: f.dx, dy: f.dy }));
     }
     await attachFonts(pdf, page, offsetPt, offsetX, scale, lines);
     for (const l of lines) { const t = (l as GLine & { topFill?: string }).topFill; if (t) l.color = t; } // the font reader reports a text run's first fill: for layered type that is the outline, not what shows
