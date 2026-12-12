@@ -16,6 +16,8 @@ import { alignArchetype, sanitizeHex, swapLogo, enforceFurniture, fixContrast, e
 const W0 = 1080;
 import { assertCredits } from "../llm/preflight";
 import { editedTemplates } from "./kitlog";
+import { analyseLookbook } from "./anatomy";
+import { buildTypeScale, describeTypeScale, applyTypeScale, auditDetails, typeSpecimens } from "./typescale";
 import { polishStamps, enforceClearance, clearStaticText, hygieneExempt, hygieneType, alignRows, symmetricColumn, floorTextSizes, addEdgeBands, harmoniseFurniture, enforceBackdropContrast, liftSlots, dedupeFurniture, nowrapPlaceholders, thickenRuledLines, rulerGrid, usesGrid, ruledLineHeights, snapToRuledGrid, leftAlignStray, anchorLeft, balanceVertical } from "./polish";
 import { verticalLines, diffLines, verticalLineOverride, lineOpacity } from "./decor";
 import { renderSlide, type RenderDiag } from "../render/renderer";
@@ -91,7 +93,12 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
     if (box) logoNote = `\n\n## Brand logo asset (measured from the PDF)\nThe real logo has been cropped to ../assets/logo.png (RGBA, transparent background). The furniture item "${logoFurn.what}" MUST be \`<img src="../assets/logo.png" alt="">\` (never redraw or approximate the logo), displayed at about ${box.w}x${box.h}px with its top-left at x=${box.x}, y=${box.y} of the 1080x1350 slide.`;
     else warnings.push("Could not isolate the logo from the PDF; the kit's drawing of it is an approximation.");
   }
-  const geometryText = logoNote + spec.archetypes.filter((a) => geoFor(a)).map((a) => `## Reference geometry for archetype "${a.id}" (look book page ${a.source_page})\n${describeGeometry(geoFor(a)!)}`).join("\n\n");
+  const typeScale = buildTypeScale(spec, geoBy); // exact font sizes / weights / line heights per slot, measured from the PDF
+  const specPages = await analyseLookbook(lb.source_path).then((an) => an.type.map((t) => t.page)).catch(() => [] as number[]);
+  const specimens = await typeSpecimens(lb.source_path, [...new Set(specPages)]);
+  const typeNote = describeTypeScale(typeScale) + (specimens.length ? `\n\nType specimens shown on the look book's type page (family, size in px at 1080 wide is not applicable; sizes are in PDF points):\n${specimens.slice(0, 12).map((x) => `- ${x.family} ${x.px}pt: "${x.sample}"`).join("\n")}` : "");
+  await fs.mkdir(kitDir, { recursive: true }).then(() => fs.writeFile(path.join(kitDir, "typescale.json"), JSON.stringify(typeScale, null, 1))).catch(() => {});
+  const geometryText = logoNote + typeNote + spec.archetypes.filter((a) => geoFor(a)).map((a) => `## Reference geometry for archetype "${a.id}" (look book page ${a.source_page})\n${describeGeometry(geoFor(a)!)}`).join("\n\n");
 
   // ---- 2. generate N candidates concurrently, keep the best by MEASURED score ----
   // Adaptive best-of-N: one candidate first (cheapest); only if its MEASURED score is below the bar do we pay for two more.
@@ -184,6 +191,18 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
     const scores = spec.archetypes.map((a) => (metrics[a.id] ? metrics[a.id]!.score - penalty(a.id) : null)).filter((v): v is number => v !== null);
     return { kit: k, rendered: r, metrics, mean: mean(scores), min: scores.length ? Math.min(...scores) : 100, scored: scored.length };
   };
+  // the measured type scale is written into the templates (the model only approximates sizes): free, and idempotent on re-polish
+  {
+    const t = applyTypeScale(kit, typeScale, spec, await editedTemplates(kitDir));
+    if (t.changes.length) {
+      kit = t.kit; manifest = await writeKit(kitDir, spec, kit, fontsCss, promptVersion); rendered = await renderSamples(kitDir, manifest, spec);
+      repairs.push(`type scale: ${t.changes.length} slot(s) set to the look book's measured sizes (${t.changes.slice(0, 6).join(", ")}${t.changes.length > 6 ? ", ..." : ""})`);
+    }
+    const au = auditDetails(kit, spec, geoBy, typeScale);
+    await fs.writeFile(path.join(kitDir, "audit.json"), JSON.stringify(au, null, 1)).catch(() => {});
+    repairs.push(`detail audit: ${au.checked} measured text blocks checked, ${au.items.length} not accounted for`);
+    for (const it of au.items.slice(0, 12)) warnings.push(`Look book detail not carried into the template "${it.archetype}": "${it.text.slice(0, 40)}" (${it.issue})`);
+  }
   await fs.writeFile(path.join(kitDir, "kit.raw.json"), JSON.stringify(kit)).catch(() => {}); // what the model built (after the one constraint repair): re-polishing always starts from this, never from an already polished kit
   let best = await evaluate(kit, rendered);
   const rounds: KitReport["rounds"] = [{ round: 0, mean: best.mean, min: best.min, kept: true }];
