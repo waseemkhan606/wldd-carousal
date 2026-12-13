@@ -24,3 +24,23 @@ describe("slides that need a picture", () => {
     expect(Math.abs(b.w / b.h - 2 / 3)).toBeLessThan(0.02);
   });
 });
+
+import { cleanSlotStyle } from "../lib/db/carousels";
+describe("typography overrides", () => {
+  const fonts = ["Archivo Black", "Inter"];
+  it("accepts valid settings and drops empty ones", () => {
+    expect(cleanSlotStyle({ font: "Inter", size: 64, align: "center", color: "#ABCDEF", weight: 640, italic: true, upper: false, dx: 12.4 }, fonts)).toEqual({ font: "Inter", size: 64, align: "center", color: "#abcdef", weight: 600, italic: true, dx: 12 });
+    expect(cleanSlotStyle({ font: "", size: "" }, fonts)).toEqual({});
+  });
+  it("rejects fonts outside the look book, bad colours, wild sizes and unknown keys", () => {
+    expect(() => cleanSlotStyle({ font: "Comic Sans" }, fonts)).toThrow(/not one of/);
+    expect(() => cleanSlotStyle({ color: "red" }, fonts)).toThrow(/hex/);
+    expect(() => cleanSlotStyle({ size: 5 }, fonts)).toThrow(/size/);
+    expect(() => cleanSlotStyle({ css: "x" }, fonts)).toThrow(/Unknown/);
+  });
+  it("keeps the owner's styles on surviving text boxes when the model rewrites the slide", () => {
+    const old = { archetype: "a", slots: { h: "x", b: "y" }, styles: { h: { size: 80 }, gone: { size: 10 } } };
+    expect(mergeImage(old as any, { archetype: "a", slots: { h: "new" } } as any).styles).toEqual({ h: { size: 80 } });
+    expect(mergeImage(old as any, { archetype: "other", slots: { h: "new" } } as any).styles).toBeUndefined();
+  });
+});

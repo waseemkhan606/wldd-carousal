@@ -128,11 +128,24 @@ export const PAGE_SCRIPT = String.raw`
           el.style.textWrap = /headline|number|cta|stamp|tag/.test(k) ? "balance" : /body|list/.test(k) ? "pretty" : "";
           el.style.hyphens = "manual";
         }
+        const st = (p.styles || {})[name];
+        if (st) { // the owner's typography overrides
+          if (st.font) el.style.fontFamily = '"' + st.font + '", ' + getComputedStyle(el).fontFamily;
+          if (st.align) { el.style.textAlign = st.align; const j = { left: "flex-start", center: "center", right: "flex-end" }[st.align]; if (getComputedStyle(el).display.includes("flex")) el.style.justifyContent = j; }
+          if (st.color) el.style.color = st.color;
+          if (st.weight) el.style.fontWeight = String(st.weight);
+          if (st.italic) el.style.fontStyle = "italic";
+          if (st.upper) el.style.textTransform = "uppercase";
+          if (st.spacing !== undefined) el.style.letterSpacing = st.spacing + "em";
+          if (st.lineHeight) el.style.lineHeight = String(st.lineHeight);
+        }
       }
       await document.fonts.ready;
       for (const el of els) {
         const name = el.getAttribute("data-slot");
         if (!(name in p.slots)) continue;
+        const sty = (p.styles || {})[name];
+        if (sty && sty.size) { el.dataset.maxSize = String(sty.size); el.dataset.minSize = String(sty.size); } else
         if (p.caps && p.caps[name]) { const cur = parseFloat(el.dataset.maxSize || "") || parseFloat(getComputedStyle(el).fontSize); el.dataset.maxSize = String(Math.min(cur, p.caps[name])); el.dataset.minSize = String(Math.min(parseFloat(el.dataset.minSize || "") || 12, p.caps[name])); }
         const f = plain(p.slots[name]) === "" ? { size: parseFloat(getComputedStyle(el).fontSize), overflow: false } : fit(el, rootRect);
         const tr = textRect(el); diag.slots[name] = { ...f, textOk: el.textContent === plain(p.slots[name]), rect: { x: tr.left - rootRect.left, y: tr.top - rootRect.top, w: tr.width, h: tr.height }, elW: el.getBoundingClientRect().width, ls: parseFloat(getComputedStyle(el).letterSpacing) || 0, ff: getComputedStyle(el).fontFamily, color: getComputedStyle(el).color, bg: (() => { let n = el; for (let i = 0; i < 4 && n && n !== root.firstElementChild; i++, n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*,\s*0\)|transparent/.test(c)) return c; } return ""; })(), bd: (() => { let n = el; for (let i = 0; i < 4 && n && n !== root.firstElementChild; i++, n = n.parentElement) { const st = getComputedStyle(n); if (parseFloat(st.borderTopWidth) > 0 && st.borderTopStyle !== "none") return st.borderTopColor; } return ""; })(), lh: parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2 };
@@ -146,6 +159,7 @@ export const PAGE_SCRIPT = String.raw`
         while (up && up !== root && !up.classList.contains("slide") && !up.querySelector("[data-furniture]") && up.textContent.trim() === "") { up.style.display = "none"; up = up.parentElement; }
       }
       resolveCollisions(els, rootRect);
+      for (const el of els) { const sty = (p.styles || {})[el.getAttribute("data-slot")]; if (sty && (sty.dx || sty.dy)) el.style.translate = (sty.dx || 0) + "px " + (sty.dy || 0) + "px"; }
       for (const el of els) { const nm = el.getAttribute("data-slot"); if (diag.slots[nm]) { const tr = textRect(el); diag.slots[nm].size = parseFloat(getComputedStyle(el).fontSize); diag.slots[nm].rect = { x: tr.left - rootRect.left, y: tr.top - rootRect.top, w: tr.width, h: tr.height }; } }
       for (const n of p.slotNames) if (!els.some((e) => e.getAttribute("data-slot") === n)) diag.missingSlots.push(n);
       // per-word boxes (for matching against the reference geometry)

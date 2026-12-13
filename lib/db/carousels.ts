@@ -5,7 +5,28 @@ import { brandDir, getBrand, getLookbook } from "./repo";
 export type Lang = "en" | "hi" | "hinglish";
 /** A slide that needs a picture from outside (a poster, a person, a product, a screenshot): what to provide, and once provided, the file and where it sits on the slide (px, 1080x1350). */
 export type SlideImage = { brief: string; file?: string; box?: { x: number; y: number; w: number; h: number }; fit?: "cover" | "contain" };
-export type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: { instagram?: Record<string, string>; linkedin?: Record<string, string> }; image?: SlideImage };
+/** Post-generation typography the owner sets per text box. Every field is optional; absent means "as the template designed it". */
+export type SlotStyle = { font?: string; size?: number; align?: "left" | "center" | "right"; color?: string; weight?: number; italic?: boolean; upper?: boolean; spacing?: number; lineHeight?: number; dx?: number; dy?: number };
+export const SLOT_STYLE_KEYS = ["font", "size", "align", "color", "weight", "italic", "upper", "spacing", "lineHeight", "dx", "dy"] as const;
+/** Check and clean one style object. Unknown keys and out-of-range values are rejected loudly (never silently kept). */
+export function cleanSlotStyle(raw: unknown, fonts: string[]): SlotStyle {
+  if (!raw || typeof raw !== "object") throw new Error("Style must be an object.");
+  const r = raw as Record<string, unknown>, out: SlotStyle = {};
+  for (const k of Object.keys(r)) if (!(SLOT_STYLE_KEYS as readonly string[]).includes(k)) throw new Error(`Unknown style setting "${k}".`);
+  const num = (k: string, lo: number, hi: number) => { const v = r[k]; if (v === undefined || v === null || v === "") return undefined; const n = Number(v); if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(`${k} must be between ${lo} and ${hi}.`); return n; };
+  if (r.font !== undefined && r.font !== null && r.font !== "") { if (typeof r.font !== "string" || !fonts.includes(r.font)) throw new Error("That font is not one of this look book's fonts."); out.font = r.font; }
+  const size = num("size", 10, 400); if (size !== undefined) out.size = size;
+  if (r.align !== undefined && r.align !== null && r.align !== "") { if (!["left", "center", "right"].includes(String(r.align))) throw new Error("align must be left, center or right."); out.align = r.align as SlotStyle["align"]; }
+  if (r.color !== undefined && r.color !== null && r.color !== "") { if (typeof r.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(r.color)) throw new Error("color must be a hex colour like #1a2b3c."); out.color = r.color.toLowerCase(); }
+  const weight = num("weight", 100, 900); if (weight !== undefined) out.weight = Math.round(weight / 100) * 100;
+  if (r.italic === true) out.italic = true; if (r.upper === true) out.upper = true;
+  const spacing = num("spacing", -0.1, 0.5); if (spacing !== undefined) out.spacing = spacing;
+  const lh = num("lineHeight", 0.7, 2.5); if (lh !== undefined) out.lineHeight = lh;
+  const dx = num("dx", -600, 600); if (dx !== undefined) out.dx = Math.round(dx);
+  const dy = num("dy", -600, 600); if (dy !== undefined) out.dy = Math.round(dy);
+  return out;
+}
+export type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: { instagram?: Record<string, string>; linkedin?: Record<string, string> }; image?: SlideImage; styles?: Record<string, SlotStyle> };
 /** The slides that still wait for their picture. */
 export const imagesPending = (copy: { slides: SlideCopy[] } | null | undefined): number[] => (copy?.slides ?? []).filter((s) => s.image && !s.image.file).map((s) => s.idx);
 export type Captions = { instagram: { text: string; hashtags: string[] }; linkedin: { text: string; hashtags: string[] } };

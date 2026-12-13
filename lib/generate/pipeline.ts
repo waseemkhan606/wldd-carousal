@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { getBrand, listLookbooks } from "../db/repo";
-import { imagesPending, createCarousel, getCarousel, saveCopy, setStatus, upsertSlide, listSlides, carouselDir, setRenderInfo, getRenderInfo, type CopyData, type Flags, type Lang, type SlideCopy, type RenderInfo } from "../db/carousels";
+import { imagesPending, cleanSlotStyle, createCarousel, getCarousel, saveCopy, setStatus, upsertSlide, listSlides, carouselDir, setRenderInfo, getRenderInfo, type CopyData, type Flags, type Lang, type SlideCopy, type RenderInfo } from "../db/carousels";
 import { loadCtx, loadCtxForCarousel, type Ctx } from "./ctx";
 import { researchTopic, factCheck, factsText, type Facts, generateCopy, buildSystem, requirementsText, slideSchemaText, RepairSchema, SlideSchema } from "./plan";
 import { applyPlan, fixCounters, singleOf } from "./plan";
@@ -45,14 +45,14 @@ async function renderPair(ctx: Ctx, dir: string, s: SlideCopy, total: number, ca
   if (s.image?.file) { // the owner's picture: laid out once (largest free area by default), then the same on both platforms
     const li = await loadImage(dir, s.image);
     if (li) {
-      if (!s.image.box) { const probe = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, "instagram"), polish: true, caps, vars: { idx: s.idx, total, handle: handleFor(ctx, "instagram"), brand: ctx.spec.brand.name } }); s.image.box = defaultBox(probe.diag, ctx.manifest.margins, li.w / li.h); }
+      if (!s.image.box) { const probe = await renderSlide({ styles: s.styles, kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, "instagram"), polish: true, caps, vars: { idx: s.idx, total, handle: handleFor(ctx, "instagram"), brand: ctx.spec.brand.name } }); s.image.box = defaultBox(probe.diag, ctx.manifest.margins, li.w / li.h); }
       image = { dataUrl: li.dataUrl, box: s.image.box, fit: s.image.fit ?? "cover" };
     } else issues.push({ idx: s.idx, platform: "both", msg: "the picture file for this slide is missing: upload it again" });
   }
   const inputs = (p: PlatformId) => JSON.stringify([slotsFor(s, p), handleFor(ctx, p)]);
   for (const p of PLATFORM_IDS) {
     if (p === "linkedin" && inputs("linkedin") === inputs("instagram")) { png.linkedin = png.instagram; info.linkedin = info.instagram; continue; }
-    const r = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, p), polish: true, caps, image, vars: { idx: s.idx, total, handle: handleFor(ctx, p), brand: ctx.spec.brand.name } });
+    const r = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, p), polish: true, caps, image, styles: s.styles, vars: { idx: s.idx, total, handle: handleFor(ctx, p), brand: ctx.spec.brand.name } });
     png[p] = r.png;
     info[p] = { slots: Object.fromEntries(Object.entries(r.diag.slots).map(([n, x]) => [n, { kind: kinds[n] ?? "", ff: x.ff ?? "", color: x.color ?? "", size: x.size, bg: x.bg ?? "", bd: x.bd ?? "" }])), furniture: r.diag.furniture, furnitureMisplaced: r.diag.furnitureMisplaced, collisions: r.diag.collisions, rootBg: r.diag.rootBg ?? "" };
     for (const prob of r.problems) {
@@ -310,6 +310,21 @@ export async function setSlideImage(carouselId: number, idx: number, op: { bytes
   copy.slides[k] = s;
   try { const r = await rerenderSlide(carouselId, ctx, carousel.language, copy, s); if (oldFile && oldFile !== s.image?.file) { const { removeImageFile } = await import("./images"); await removeImageFile(dir, oldFile); } return r; }
   catch (e) { if ("bytes" in op && s.image?.file) { const { removeImageFile } = await import("./images"); await removeImageFile(dir, s.image.file); } throw e; }
+}
+
+/** Typography for one text box on one slide (font, size, alignment, colour, weight, spacing, nudge). `style: null` resets that box. Re-rendered in code: free. */
+export async function setSlideStyle(carouselId: number, idx: number, slot: string, style: unknown | null) {
+  const { carousel, ctx } = loadCtxForCarousel(carouselId);
+  const copy = carousel.copy!, k = copy.slides.findIndex((s) => s.idx === idx);
+  if (k < 0) throw new Error("Slide not found");
+  const s: SlideCopy = JSON.parse(JSON.stringify(copy.slides[k])), arch = ctx.manifest.archetypes.find((a) => a.id === s.archetype);
+  if (!arch?.slots.some((x) => x.name === slot)) throw new Error(`This slide has no text box "${slot}".`);
+  const styles = { ...(s.styles ?? {}) };
+  if (style === null) delete styles[slot];
+  else { const c = cleanSlotStyle(style, [...ctx.manifest.families.latin, ...ctx.manifest.families.devanagari]); if (Object.keys(c).length) styles[slot] = c; else delete styles[slot]; }
+  if (Object.keys(styles).length) s.styles = styles; else delete s.styles;
+  copy.slides[k] = s;
+  return rerenderSlide(carouselId, ctx, carousel.language, copy, s);
 }
 
 /** Font-size ceilings for one slide so an edited or regenerated slide keeps the carousel's type sizes. */

@@ -10,12 +10,13 @@ import { api, inr, stream, usd } from "@/lib/client";
 
 type Platform = "instagram" | "linkedin";
 type SlideImage = { brief: string; file?: string; box?: { x: number; y: number; w: number; h: number }; fit?: "cover" | "contain" };
-type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: Partial<Record<Platform, Record<string, string>>>; image?: SlideImage };
+type SlotStyle = { font?: string; size?: number; align?: "left" | "center" | "right"; color?: string; weight?: number; italic?: boolean; upper?: boolean; spacing?: number; lineHeight?: number; dx?: number; dy?: number };
+type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: Partial<Record<Platform, Record<string, string>>>; image?: SlideImage; styles?: Record<string, SlotStyle> };
 type Detail = {
   carousel: { id: number; brand_id: number; topic: string; language: string; status: string; flags: Record<string, string[]>; copy: { format?: string; slides: SlideCopy[]; captions: Record<Platform, { text: string; hashtags: string[] }>; sources_note?: string; cover?: { considered: number; picked: number; angle?: string; reason: string } } };
   slides: { id: number; idx: number; version: number }[];
   cost: { carousel: { rows: any[]; usd: number; inr: number }; ingest_one_time: { usd: number; inr: number }; ingest_amortised_over_carousels_so_far: { usd: number; inr: number; carousels: number } };
-  kit: { brand: string; archetypes: { id: string; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[] }[] } | null;
+  kit: { brand: string; fonts?: string[]; archetypes: { id: string; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[] }[] } | null;
 };
 const words = (t: string) => t.replace(/\*(?=\S)([^*\n]*?\S)\*/g, "$1").trim().split(/\s+/).filter(Boolean).length;
 const DL = [["all", "Everything (ZIP)"], ["instagram_pdf", "Instagram PDF"], ["instagram_zip", "Instagram PNGs"], ["linkedin_pdf", "LinkedIn PDF"], ["captions", "Captions"], ["cost", "Cost report"]] as const;
@@ -69,6 +70,14 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
   const valueOf = (slot: string) => drafts[slot] ?? slide?.overrides?.[platform]?.[slot] ?? slide?.slots[slot] ?? "";
   const platformSpecific = (slot: string) => !!slide?.overrides?.[platform] && slot in slide.overrides[platform]!;
 
+  const [styleOpen, setStyleOpen] = useState<string | null>(null);
+  const [styleBusy, setStyleBusy] = useState(false);
+  async function saveStyle(slot: string, style: SlotStyle | null) {
+    setStyleBusy(true);
+    try { await api(`/api/carousels/${id}/slides/${idx}/style`, { method: "PATCH", json: { slot, style } }); await Promise.all([load(), loadChecklist()]); }
+    catch (e: any) { toast(e.message, "err"); }
+    setStyleBusy(false);
+  }
   async function saveSlot(slot: string) {
     if (drafts[slot] === undefined) return;
     setSaving(slot);
@@ -243,6 +252,30 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
                           <textarea id={`slot-${sl.name}`} rows={sl.kind === "body" || sl.kind === "list" ? 3 : 1} className={`${input} ${over ? "!border-rose-400" : ""}`} value={v} onChange={(e) => setDrafts((x) => ({ ...x, [sl.name]: e.target.value }))} onBlur={() => saveSlot(sl.name)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && sl.kind !== "list") { e.preventDefault(); (e.target as HTMLElement).blur(); } }} />
                           {drafts[sl.name] !== undefined && <button className={btnPrimary} disabled={saving === sl.name} onMouseDown={(e) => e.preventDefault()} onClick={() => saveSlot(sl.name)}>{saving === sl.name ? <Loader2 size={14} className="animate-spin" /> : "Save"}</button>}
                         </div>
+                        {(() => { const cur: SlotStyle = slide?.styles?.[sl.name] ?? {}, open = styleOpen === sl.name, n = Object.keys(cur).length; const set = (patch: Partial<SlotStyle>) => { const next: Record<string, unknown> = { ...cur, ...patch }; for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === "" || next[k] === false) delete next[k]; saveStyle(sl.name, next as SlotStyle); }; const num = (k: "size" | "spacing" | "lineHeight" | "dx" | "dy", label: string, step: number, ph: string) => <label className="flex flex-col gap-0.5">{label}<input key={`${sl.name}-${k}-${cur[k] ?? ""}`} className={input} type="number" step={step} defaultValue={cur[k] ?? ""} placeholder={ph} disabled={styleBusy} onBlur={(e) => { const v = e.target.value === "" ? undefined : Number(e.target.value); if (v !== cur[k]) set({ [k]: v } as Partial<SlotStyle>); }} /></label>; return (
+                          <div className="mt-1">
+                            <button type="button" className="text-xs font-medium text-neutral-500 hover:text-neutral-900" aria-expanded={open} onClick={() => setStyleOpen(open ? null : sl.name)}>{open ? "Hide" : "Font, size, alignment"}{n > 0 && !open ? ` · ${n} changed` : ""}</button>
+                            {open && (
+                              <div className="mt-2 rounded-lg border border-neutral-200 p-3 text-xs" data-testid={`style-${sl.name}`}>
+                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                  <label className="flex flex-col gap-0.5">Font<select className={input} value={cur.font ?? ""} disabled={styleBusy} onChange={(e) => set({ font: e.target.value || undefined })}><option value="">Template font</option>{(d.kit?.fonts ?? []).map((f) => <option key={f} value={f}>{f}</option>)}</select></label>
+                                  <label className="flex flex-col gap-0.5">Alignment<select className={input} value={cur.align ?? ""} disabled={styleBusy} onChange={(e) => set({ align: (e.target.value || undefined) as SlotStyle["align"] })}><option value="">Template</option><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+                                  <label className="flex flex-col gap-0.5">Weight<select className={input} value={cur.weight ?? ""} disabled={styleBusy} onChange={(e) => set({ weight: e.target.value ? Number(e.target.value) : undefined })}><option value="">Template</option>{[300, 400, 500, 600, 700, 800, 900].map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
+                                  {num("size", "Size (px)", 1, "auto fit")}
+                                  {num("spacing", "Letter spacing (em)", 0.01, "0")}
+                                  {num("lineHeight", "Line height", 0.05, "template")}
+                                  {num("dx", "Nudge right (px)", 1, "0")}
+                                  {num("dy", "Nudge down (px)", 1, "0")}
+                                  <label className="flex flex-col gap-0.5">Colour<span className="flex gap-1"><input type="color" aria-label="Text colour" className="h-9 w-10 rounded border border-neutral-200" value={cur.color ?? "#111111"} disabled={styleBusy} onChange={(e) => set({ color: e.target.value })} />{cur.color && <button type="button" className={btnGhost} onClick={() => set({ color: undefined })}>Template</button>}</span></label>
+                                </div>
+                                <div className="mt-2 flex flex-wrap items-center gap-4">
+                                  <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!cur.italic} disabled={styleBusy} onChange={(e) => set({ italic: e.target.checked })} />Italic</label>
+                                  <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!cur.upper} disabled={styleBusy} onChange={(e) => set({ upper: e.target.checked })} />UPPERCASE</label>
+                                  <button type="button" className={`${btnGhost} ml-auto`} disabled={styleBusy || n === 0} onClick={() => saveStyle(sl.name, null)}>Reset this box</button>
+                                </div>
+                                <p className="mt-2 text-neutral-400">Changes apply to both Instagram and LinkedIn and re-render instantly, free. A fixed size that does not fit is flagged.</p>
+                              </div>)}
+                          </div>); })()}
                       </div>); })}
                   </div>
                 </section>

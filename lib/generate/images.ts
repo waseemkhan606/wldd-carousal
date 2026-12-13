@@ -64,8 +64,13 @@ export function defaultBox(diag: RenderDiag, margins: { top: number; right: numb
 }
 
 /** Keep the supplied picture when the model rewrites a slide: it may change what the brief says, never drop or move the file. */
-export function mergeImage<T extends { image?: SlideImage }>(old: T | undefined, next: T): T {
+export function mergeImage<T extends { image?: SlideImage; styles?: Record<string, unknown>; slots?: Record<string, string>; archetype?: string }>(old: T | undefined, next: T): T {
   const keep = old?.image;
-  if (!next.image) return keep ? { ...next, image: keep } : next;
-  return { ...next, image: { brief: next.image.brief, ...(keep?.file ? { file: keep.file, box: keep.box, fit: keep.fit } : {}) } };
+  let out: T = !next.image ? (keep ? { ...next, image: keep } : next) : { ...next, image: { brief: next.image.brief, ...(keep?.file ? { file: keep.file, box: keep.box, fit: keep.fit } : {}) } };
+  // the owner's typography stays on text boxes that are still there (same template), whatever the model rewrote
+  if (old?.styles && !next.styles && (!next.archetype || next.archetype === old.archetype)) {
+    const live = next.slots ? Object.fromEntries(Object.entries(old.styles).filter(([k]) => k in next.slots!)) : old.styles;
+    if (Object.keys(live).length) out = { ...out, styles: live };
+  }
+  return out;
 }
