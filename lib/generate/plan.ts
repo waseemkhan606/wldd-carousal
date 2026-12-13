@@ -141,15 +141,15 @@ The carousel will be written in ${LANGUAGES[lang]}; research in English.${attemp
 export const CheckSchema = z.object({ claims: z.array(z.object({ idx: z.number().int(), claim: z.string(), status: z.enum(["supported", "unsupported", "wrong"]), correction: z.string().optional(), source: z.string().optional() })) });
 
 /** An independent check of the FINISHED copy against the live web: every factual claim, and every condition the topic itself sets (a month, a year, a place, a count). */
-export async function factCheck(topic: string, copy: CopyData, facts: Facts | null, carouselId: number): Promise<z.infer<typeof CheckSchema>["claims"] | null> {
+export async function factCheck(topic: string, copy: CopyData, facts: Facts | null, carouselId: number, withCaptions = true): Promise<z.infer<typeof CheckSchema>["claims"] | null> {
   const today = new Date().toISOString().slice(0, 10);
-  const text = [...copy.slides.map((s) => `SLIDE ${s.idx}: ${JSON.stringify(s.slots)}`), `CAPTION instagram (idx 0): ${copy.captions.instagram.text}`, `CAPTION linkedin (idx 0): ${copy.captions.linkedin.text}`].join("\n");
+  const text = [...copy.slides.map((s) => `SLIDE ${s.idx}: ${JSON.stringify(s.slots)}`), ...(withCaptions ? [`CAPTION instagram (idx 0): ${copy.captions.instagram.text}`, `CAPTION linkedin (idx 0): ${copy.captions.linkedin.text}`] : [])].join("\n");
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const { data } = await llmCall({
         stage: "carousel.factcheck", tier: "fact_check", web: true, timeoutMs: 120000, maxOutTokens: 5000, carouselId,
         system: `You are a strict fact-checker. Today is ${today}. Use web search. A carousel was written for a topic; check EVERYTHING in it that can be true or false: names, titles, dates, numbers, places, who stars in or made what, rankings, and the claims implied by wording.
-Also check the topic's own conditions: if the topic says "December 2026", every item must really release/occur in December 2026 (not another month or year, not a rumour); if it says "5 biggest", the items must really be among the biggest by a stated measure, and the count must be right.
+Also check the topic's own conditions: if the topic says "December 2026", every item must really release/occur in December 2026 (not another month or year, not a rumour); the count must be right; for a superlative ("biggest", "top", "best"), an item is supported if credible sources list or describe it that way (do not demand an exact ranking), and unsupported only if nothing credible does.
 Return ONLY JSON {"claims":[{"idx","claim","status","correction","source"}]}. idx is the slide number (0 for captions). status: "supported" (confirmed by a source you read), "unsupported" (you could not confirm it), "wrong" (a source contradicts it or it breaks the topic's conditions). Give "correction" (the right fact) and "source" for every non-supported claim. List supported claims briefly too. Do not flag opinions, hype or style, only facts. Never guess: if you cannot find a source, the claim is "unsupported".`,
         user: `Topic: ${topic}\n\nResearch notes the writer used:\n${factsText(facts)}\n\nCarousel text to check:\n${text}`,
         schema: CheckSchema,

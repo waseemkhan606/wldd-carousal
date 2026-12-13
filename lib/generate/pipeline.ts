@@ -429,14 +429,15 @@ export async function editCarousel(carouselId: number, opts: { instruction: stri
     // fact gate on what changed
     progress("factcheck", "Fact-checking the changed text against the web");
     const sub = (c: CopyData): CopyData => ({ ...c, slides: c.slides.filter((s) => diffCopy(orig, { ...c, slides: [s] }).slides.includes(s.idx)) });
-    let claims = await factCheck(carousel.topic, sub(next), facts, carouselId);
+    const capsChanged = () => diffCopy(orig, next).captions;
+    let claims = await factCheck(carousel.topic, sub(next), facts, carouselId, capsChanged());
     let bad = (claims ?? []).filter((c) => c.status !== "supported");
     if (bad.length) {
       progress("edit", `Correcting ${bad.length} fact(s) the check could not confirm`);
       const list = bad.map((c) => `- ${c.idx ? `slide ${c.idx}` : "captions"}: "${c.claim}" is ${c.status}${c.correction ? `. Correct: ${c.correction}` : ""}${c.source ? ` (${c.source})` : ""}`).join("\n");
       try {
-        next = (await propose(next, "Correct the facts listed below using only confirmed facts. If one cannot be confirmed, replace it with something true and general. Change nothing else.", null, `FACTS TO CORRECT:\n${list}`)).copy;
-        claims = await factCheck(carousel.topic, sub(next), facts, carouselId);
+        next = (await propose(next, "Correct the facts listed below using only confirmed facts. If one cannot be confirmed, replace it with something true and general. Change nothing else.", scope ?? new Set(bad.map((c) => c.idx).filter((i) => i > 0)), `FACTS TO CORRECT:\n${list}`)).copy;
+        claims = await factCheck(carousel.topic, sub(next), facts, carouselId, capsChanged());
         bad = (claims ?? []).filter((c) => c.status !== "supported");
       } catch { /* keep the first proposal; the remaining problems are flagged below */ }
     }
