@@ -41,6 +41,8 @@ export function alignArchetype(html: string, metrics: Metrics, diag: RenderDiag,
     const style: Record<string, string> = {}, data: Record<string, string | number> = {};
     const locked = new Set((spec.layout.fixed_furniture ?? []).map((f) => f.what));
     if (mode === "move" && locked.has(slot)) continue; // a written rule states where this goes: sample artwork must not override it
+    // layered display type (outline + shadow copies): the reference word boxes of stacked copies are not where the ink is, so the measured offset is noise
+    if (mode === "move" && new RegExp(`data-slot="${slot}"[^>]*-webkit-text-stroke`).test(html)) continue;
     if (mode === "move") {
       // position only: after shape corrections have been applied and re-measured, so the offsets are trustworthy
       if ((Math.abs(dx) > 3 || Math.abs(dy) > 3) && Math.abs(dx) <= 90 && Math.abs(dy) <= 90) { changes.push(`${slot}: move ${Math.round(-dx)},${Math.round(-dy)}px`); html = editSlot(html, slot, { addTranslate: [-dx, -dy] }); }

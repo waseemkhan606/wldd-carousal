@@ -88,7 +88,7 @@ async function calibrateSizes(geos: PageGeometry[], spec: StyleSpec, lookbookDir
   const fontOf = (name?: string) => spec.fonts.find((f) => !!name && [f.family, f.google_fonts_family ?? ""].some((n) => n && (squash(n) === squash(name) || squash(n).includes(squash(name)) || squash(name).includes(squash(n)))));
   const todo: { line: Line; family: string; weight: number }[] = [];
   for (const g of geos) for (const l of g.lines) {
-    if (!l.glyphH || l.estFontPx < 12 || (tilted.has(l) ? l.text.trim().length !== 1 : l.text.trim().length < 2)) continue; // letters of a tilted run are measured one glyph at a time
+    if ((!l.glyphH && !l.glyphY) || l.estFontPx < 12 || (tilted.has(l) ? l.text.trim().length !== 1 : l.text.trim().length < 2)) continue; // letters of a tilted run are measured one glyph at a time
     const f = fontOf(l.font); if (!f) continue;
     const ws = f.weights.length ? f.weights : [400];
     todo.push({ line: l, family: f.google_fonts_family ?? f.family, weight: l.weight && ws.includes(l.weight) ? l.weight : ws.includes(400) ? 400 : ws[0] });
@@ -101,10 +101,12 @@ async function calibrateSizes(geos: PageGeometry[], spec: StyleSpec, lookbookDir
     const bmp = await renderTextBitmaps(probe, todo.map(({ line, family, weight }) => ({ text: line.text.replace(/\s+/g, " ").trim(), family, weight, size: line.estFontPx, w: Math.ceil(line.estFontPx * line.text.length * 1.4) + 40, h: Math.ceil(line.estFontPx * 2) })));
     todo.forEach(({ line }, i) => {
       const b = bmp[i]; if (!b) return;
+      if (b.fm && line.glyphY) line.fm = b.fm;
       let top = -1, bot = -1;
       for (let y = 0; y < b.ch; y++) { let hit = false; for (let x = 0; x < b.cw; x++) if (b.rgba[(y * b.cw + x) * 4] < 128) { hit = true; break; } if (hit) { if (top < 0) top = y; bot = y; } }
       if (top < 0) return;
-      const ratio = line.glyphH! / (bot - top + 1);
+      if (!line.glyphH) return;
+      const ratio = line.glyphH / (bot - top + 1);
       if (ratio > 0.5 && ratio < 1.6 && Math.abs(ratio - 1) > 0.06) { if (tilted.has(line)) groups.set(line, ratio); else line.estFontPx = Math.round(line.estFontPx * ratio); }
     });
     // a tilted run is one piece of text: its letters share the median ratio of the single glyphs measured

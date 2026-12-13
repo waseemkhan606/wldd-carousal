@@ -18,28 +18,29 @@ async function browser(): Promise<Browser> {
   return g.__browser;
 }
 /** Text in the brand's own fonts, drawn black on white into a w x h box (canvas), returned as RGBA bytes (base64) with its width. Used at ingest to identify fonts by pixel comparison. */
-export async function renderTextBitmaps(probeHtml: string, items: { text: string; family: string; weight: number; size: number; w: number; h: number; fit?: number }[]): Promise<{ width: number; ls: number; cw: number; ch: number; rgba: Buffer }[]> {
+export async function renderTextBitmaps(probeHtml: string, items: { text: string; family: string; weight: number; size: number; w: number; h: number; fit?: number }[]): Promise<{ width: number; ls: number; cw: number; ch: number; rgba: Buffer; fm?: { fa: number; fd: number; aa: number; ad: number } }[]> {
   const ctx = await (await browser()).newContext({ viewport: { width: 400, height: 300 } });
   try {
     const page = await ctx.newPage();
     await page.route(/^https?:/, (r) => r.abort());
     await page.goto("file://" + probeHtml);
     const raw = await page.evaluate(async (its) => {
-      const out: { width: number; ls: number; cw: number; ch: number; b64: string }[] = [];
+      const out: { width: number; ls: number; cw: number; ch: number; b64: string; fm: { fa: number; fd: number; aa: number; ad: number } }[] = [];
       for (const it of its) {
         const f = `${it.weight} ${it.size}px "${it.family}"`; try { await document.fonts.load(f, it.text); } catch { /* unknown face: falls back, caught by the caller's tolerance */ }
         const cv = document.createElement("canvas"); cv.width = Math.max(8, Math.ceil(it.w)); cv.height = Math.max(8, Math.ceil(it.h));
         const c = cv.getContext("2d", { willReadFrequently: true })!; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = "#000"; c.font = f; c.textBaseline = "middle";
-        const width = c.measureText(it.text).width; let ls = 0;
+        c.textBaseline = "alphabetic"; const mt = c.measureText(it.text), width = mt.width; c.textBaseline = "middle"; let ls = 0; // vertical metrics per px: where the ink sits in a CSS line box
+        const fm = { fa: (mt.fontBoundingBoxAscent ?? 0) / it.size, fd: (mt.fontBoundingBoxDescent ?? 0) / it.size, aa: (mt.actualBoundingBoxAscent ?? 0) / it.size, ad: (mt.actualBoundingBoxDescent ?? 0) / it.size };
         // draw at the PDF line's real width (letter-spacing makes up the difference): optical-size cuts and tracking change width, not weight
         if (it.fit && it.text.length > 1) { ls = Math.max(-0.12 * it.size, Math.min(0.2 * it.size, (it.fit - width) / it.text.length)); (c as any).letterSpacing = ls + "px"; }
         c.fillText(it.text, 8, cv.height / 2);
         const d = c.getImageData(0, 0, cv.width, cv.height).data; let s = ""; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
-        out.push({ width, ls, cw: cv.width, ch: cv.height, b64: btoa(s) });
+        out.push({ width, ls, cw: cv.width, ch: cv.height, b64: btoa(s), fm });
       }
       return out;
     }, items);
-    return raw.map((r) => ({ width: r.width, ls: r.ls, cw: r.cw, ch: r.ch, rgba: Buffer.from(r.b64, "base64") }));
+    return raw.map((r) => ({ width: r.width, ls: r.ls, cw: r.cw, ch: r.ch, rgba: Buffer.from(r.b64, "base64"), fm: r.fm }));
   } finally { await ctx.close(); }
 }
 

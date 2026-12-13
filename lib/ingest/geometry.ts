@@ -14,7 +14,7 @@ const MAX = 128 * 1024 * 1024;
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type GWord = Box & { text: string; echoes?: { dx: number; dy: number }[] };
-export type GLine = Box & { text: string; color: string; align: "left" | "center" | "right" | "single"; estFontPx: number; layers?: string[]; glyphH?: number; inkY?: [number, number]; fx?: { color: string; dx: number; dy: number }[]; font?: string; weight?: number; tracked?: boolean; rotationDeg?: number; lsPx?: number };
+export type GLine = Box & { text: string; color: string; align: "left" | "center" | "right" | "single"; estFontPx: number; layers?: string[]; glyphH?: number; inkY?: [number, number]; glyphY?: [number, number]; fm?: { fa: number; fd: number; aa: number; ad: number }; fx?: { color: string; dx: number; dy: number }[]; font?: string; weight?: number; tracked?: boolean; rotationDeg?: number; lsPx?: number };
 export type GShape = Box & { fill?: string; stroke?: string; rotationDeg?: number };
 export type PageGeometry = {
   page: number; scale: number; offsetY: number; offsetMethod: "svg-fill" | "full-page" | "unknown";
@@ -218,7 +218,7 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
       const under = found.filter((f) => f.at < topG[0].i); // copies drawn before the fill are underneath it
       // vertical extent of what is really drawn (top copy's outlines, plus the offsets of the copies under it): the line box of display type is far taller than its glyphs
       { const tops = topG.map(({ q }) => q.top).filter((v): v is number => typeof v === "number"), bots = topG.map(({ q }) => q.bottom).filter((v): v is number => typeof v === "number");
-        if (tops.length === topG.length && tops.length) { const dys = under.map((f) => f.dy); l.inkY = [(Math.min(...tops) - offsetPt) * scale + Math.min(0, ...dys), (Math.max(...bots) - offsetPt) * scale + Math.max(0, ...dys)]; } }
+        if (tops.length === topG.length && tops.length) { const dys = under.map((f) => f.dy); l.glyphY = [(Math.min(...tops) - offsetPt) * scale, (Math.max(...bots) - offsetPt) * scale]; l.inkY = [(Math.min(...tops) - offsetPt) * scale + Math.min(0, ...dys), (Math.max(...bots) - offsetPt) * scale + Math.max(0, ...dys)]; } }
       if (!under.length) continue;
       l.color = top[0]; (l as GLine & { topFill?: string }).topFill = top[0]; l.layers = [...new Set([...under.map((f) => f.color), top[0]])];
       l.fx = under.map((f) => ({ color: f.color, dx: f.dx, dy: f.dy }));
@@ -326,6 +326,17 @@ async function attachFonts(pdf: string, page: number, offsetPt: number, offsetX:
  * Where a big layered line has a ring of the page's dark ink hugging its fill in the rendered slide, that ring is an outline: record it.
  */
 async function addPixelOutlines(lines: GLine[], png: Buffer): Promise<void> {
+  // display lines whose glyph outlines could not be read: the vertical extent of their fill colour in the rendered slide says where the ink is
+  { const need = lines.filter((l) => l.layers?.length && l.estFontPx >= 100 && !l.glyphY && /^#[0-9a-f]{6}$/i.test(l.color));
+    if (need.length) {
+      const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true }); const W = info.width, H = info.height, ch = info.channels;
+      for (const l of need) {
+        const F = [1, 3, 5].map((i) => parseInt(l.color.slice(i, i + 2), 16)), x0 = Math.max(0, Math.floor(l.x)), x1 = Math.min(W - 1, Math.ceil(l.x + l.w)), thr = Math.max(4, 0.02 * l.w);
+        let top = -1, bot = -1;
+        for (let y = Math.max(0, Math.floor(l.y)); y <= Math.min(H - 1, Math.ceil(l.y + l.h)); y++) { let n = 0; for (let x = x0; x <= x1; x++) { const o = (y * W + x) * ch; if (Math.abs(data[o] - F[0]) + Math.abs(data[o + 1] - F[1]) + Math.abs(data[o + 2] - F[2]) < 40) n++; } if (n >= thr) { if (top < 0) top = y; if (bot < 0 || y - bot < 0.1 * l.estFontPx) bot = y; } else if (top >= 0 && y - bot >= 0.1 * l.estFontPx) break; } // stop at the first clear gap: the same colour lower down (a heart, a shape) is not this line
+        if (top >= 0 && bot - top > 0.3 * l.estFontPx) l.glyphY = [top, bot + 1];
+      }
+    } }
   const cand = lines.filter((l) => l.fx?.length && l.estFontPx >= 100 && !l.fx.some((f) => Math.hypot(f.dx, f.dy) <= 0.02 * l.estFontPx));
   if (!cand.length) return;
   const dark = lines.map((l) => l.color).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map((c) => ({ c, v: parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16) })).sort((a, b) => a.v - b.v)[0];

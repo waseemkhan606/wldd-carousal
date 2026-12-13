@@ -202,7 +202,10 @@ type Placed = { top: number; left: number; width: number; height: number; css: s
 function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
   const multi = b.lines.length > 1, pitch = b.pitch || b.px * 1.12, lh = b.pitch ? b.pitch / b.px : 1.12;
   // a multi-line block is only as wide as its longest measured line (plus a little), so the text wraps where the look book wraps it
-  let top = b.lines[0].y + b.lines[0].h / 2 - pitch / 2; const slack = multi ? Math.max(b.px * 0.15, b.w * 0.04) : b.px * 0.6;
+  let top = b.lines[0].y + b.lines[0].h / 2 - pitch / 2;
+  // display type: the measured line box is far taller than the glyphs, so place the box so the glyphs' ink lands where the PDF drew it
+  { const l0 = b.lines[0]; if (l0.glyphY && l0.fm && !b.rotationDeg && (!multi || l0.glyphH)) { const base = (pitch - (l0.fm.fa + l0.fm.fd) * b.px) / 2 + l0.fm.fa * b.px, inkMid = base - ((l0.fm.aa - l0.fm.ad) * b.px) / 2; top = (l0.glyphY[0] + l0.glyphY[1]) / 2 - inkMid; } }
+  const slack = multi ? Math.max(b.px * 0.15, b.w * 0.04) : b.px * 0.6;
   let left = b.x, width = b.w + slack;
   if (b.align === "center") left = b.x - slack / 2; else if (b.align === "right") left = b.x - slack;
   const tilted = !!b.rotationDeg && !multi; // a tilted line's measured box is its bounding box: centre on it and turn about the centre
@@ -254,12 +257,12 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
       continue;
     }
     const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const cand = free.filter((b) => !used.has(b) && !b.boxed).filter((b) => kind === "counter" ? /^\d{1,2}\s*[/·]\s*\d{1,2}$/.test(b.text.trim()) : kind === "handle" ? /^@/.test(b.text.trim()) || (!!spec.brand.handle && norm(b.text) === norm(spec.brand.handle)) : kind === "brand" ? norm(b.text) === norm(spec.brand.name) || (b.role.static === true && b.px <= minPx * 1.4) : (b.role.static === true && Math.abs(b.y - (pos.bottom ? 1250 : 90)) < 160 && (pos.right ? b.x > 540 : b.x < 540)));
+    const cand = free.filter((b) => !used.has(b) && (!b.boxed || kind === "counter")).filter((b) => kind === "counter" ? /^\d{1,2}\s*[/·]\s*\d{1,2}$/.test(b.text.trim()) : kind === "handle" ? /^@/.test(b.text.trim()) || (!!spec.brand.handle && norm(b.text) === norm(spec.brand.handle)) : kind === "brand" ? norm(b.text) === norm(spec.brand.name) || (b.role.static === true && b.px <= minPx * 1.4) : (b.role.static === true && Math.abs(b.y - (pos.bottom ? 1250 : 90)) < 160 && (pos.right ? b.x > 540 : b.x < 540)));
     const b = kind === "counter" && counterSlot ? undefined : cand[0]; // the slot owns the counter; the furniture item stays hidden
     if (b) {
       used.add(b);
       const padded = kind === "counter" && /^0\d/.test(b.text.trim()); // the look book zero-pads its counter ("02 / 05"): keep that format
-      parts.push(`<div data-furniture="${f.what}" style="${boxCss(b, spec, bgHex)}white-space:nowrap">${padded ? "{{idx2}} / {{total2}}" : text ?? esc(b.text)}</div>`);
+      parts.push(`<div data-furniture="${f.what}" style="${boxCss(b, spec, bgHex)}white-space:nowrap">${padded ? (/\s/.test(b.text.trim()) ? "{{idx2}} / {{total2}}" : "{{idx2}}/{{total2}}") : text ?? esc(b.text)}</div>`);
     } else {
       // not drawn on this sample: placed at the stated corner (hidden later if this archetype's own reference never shows it)
       const donor = [...free].sort((x, y) => x.px - y.px)[0];
@@ -320,6 +323,9 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
   const taken = new Set([...a.slots.map((x) => x.name)]);
   const KIND: Record<Cls, string> = { head: "headline", tag: "tag", cta: "cta", stamp: "stamp_text", list: "body", body: "body" }, BASE: Record<Cls, string> = { head: "subhead", tag: "tag", cta: "cta", stamp: "stamp_text", list: "body", body: "body" };
   for (const b of free) {
+    if (!used.has(b) && b.role.furniture && b.role.kind === "counter" && !counterSlot) { // a slide counter the spec does not list: still part of the look
+      used.add(b); parts.push(`<div data-furniture="slide counter" style="${boxCss(b, spec, bgHex)}white-space:nowrap">${/^0\d/.test(b.text.trim()) ? (/\s/.test(b.text.trim()) ? "{{idx2}} / {{total2}}" : "{{idx2}}/{{total2}}") : /\s/.test(b.text.trim()) ? "{{idx}} / {{total}}" : "{{idx}}/{{total}}"}</div>`); continue;
+    }
     if (used.has(b) || b.role.furniture) continue;
     // short boxed labels ("QUIZ", "A") are fixed template text
     if (b.text.trim().length <= 3 || (b.role.static && b.y >= 1130) || (b.boxed && b.text.trim().length <= 12 && b.text.trim().split(/\s+/).length <= 2 && b.px <= 0.6 * boxedMax)) { parts.push(`<div style="${boxCss(b, spec, bgHex)}">${esc(b.text)}</div>`); continue; }
@@ -368,7 +374,7 @@ export function prepareLines(g: PageGeometry): GLine[] {
   const pairs: [GLine, GLine][] = []; const lines = g.lines.map((l) => { const c = { ...l }; pairs.push([c, l]); return c; }); copiesOf.set(g, pairs);
   for (const l of lines) {
     const ws = g.words.filter((w) => w.x + w.w / 2 >= l.x - 2 && w.x + w.w / 2 <= l.x + l.w + 2 && w.y + w.h / 2 >= l.y - 2 && w.y + w.h / 2 <= l.y + l.h + 2).sort((a, b) => a.x - b.x);
-    if (!l.tracked || ws.length < 4 || ws.filter((w) => w.text.length <= 2).length / ws.length < 0.6) continue; // only text the PDF itself marks as letter-spaced
+    if ((!l.tracked && !/(^|\s)\S(\s\S){3,}/.test(l.text)) || ws.length < 4 || ws.filter((w) => w.text.length <= 2).length / ws.length < 0.6) continue; // only text the PDF itself marks as letter-spaced
     const gaps = wordGap(ws), thr = Math.max(1.7 * median(gaps), l.estFontPx * 0.22);
     l.text = ws.map((w, i) => (i && gaps[i - 1] > thr ? " " : "") + w.text).join(""); l.tracked = true;
   }

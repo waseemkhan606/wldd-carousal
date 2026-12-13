@@ -52,7 +52,7 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
       const inside = (sh: GShape, x: number, y: number, grow = 0) => { const a = -((sh.rotationDeg ?? 0) * Math.PI) / 180, dx = x - (sh.x + sh.w / 2), dy = y - (sh.y + sh.h / 2); return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= sh.w / 2 + grow && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= sh.h / 2 + grow; };
       const own = (sh: GShape) => inside(sh, l.x + l.w / 2, l.y + l.h / 2);
       const foreign = hosts.filter((sh) => !own(sh));
-      for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (lm[y * W + x] && !foreign.some((sh) => inside(sh, x, y, 2))) mask[y * W + x] = 1;
+      for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (lm[y * W + x] && !foreign.some((sh) => inside(sh, x, y, -3))) mask[y * W + x] = 1;
     }
     {
     const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad, l.inkY ? Math.floor(l.inkY[0]) - pad : 0), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad, l.inkY ? Math.ceil(l.inkY[1]) + pad : H);
