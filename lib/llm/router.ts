@@ -34,7 +34,7 @@ function parse<T extends z.ZodTypeAny>(schema: T, text: string): { ok: true; dat
  * Budget per call: 1 repair (same provider, includes the zod error) + 1 provider fallback. Nothing else is retried.
  */
 export async function llmCall<T extends z.ZodTypeAny>(req: LlmRequest<T>): Promise<{ data: z.infer<T>; usage: Usage }> {
-  const jsonSchema = z.toJSONSchema(req.schema);
+  const jsonSchema = z.toJSONSchema(req.schema, { io: "input", unrepresentable: "any" }); // input side: schemas may normalise what the model returns (transforms) which has no JSON Schema form
   const models = modelsFor(req.tier);
   const causes: string[] = [];
   let repaired = false;
