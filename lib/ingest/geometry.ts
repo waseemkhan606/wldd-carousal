@@ -13,7 +13,7 @@ const run = promisify(execFile);
 const MAX = 128 * 1024 * 1024;
 
 export type Box = { x: number; y: number; w: number; h: number };
-export type GWord = Box & { text: string; echoes?: { dx: number; dy: number }[] };
+export type GWord = Box & { text: string; echoes?: { dx: number; dy: number }[]; ord?: number }; // ord: position in the content stream (later is drawn on top)
 export type GLine = Box & { text: string; color: string; align: "left" | "center" | "right" | "single"; estFontPx: number; layers?: string[]; glyphH?: number; inkY?: [number, number]; glyphY?: [number, number]; fm?: { fa: number; fd: number; aa: number; ad: number }; fx?: { color: string; dx: number; dy: number }[]; font?: string; weight?: number; tracked?: boolean; rotationDeg?: number; lsPx?: number };
 export type GShape = Box & { fill?: string; stroke?: string; rotationDeg?: number };
 export type PageGeometry = {
@@ -124,9 +124,11 @@ export function collapseEchoes(words: GWord[], linesRaw: { box: Box; words: GWor
       const a = words[i], b = words[j], h = Math.max(a.h, b.h), dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
       if (dx <= 0.25 * h && dy <= 0.25 * h && Math.abs(a.w - b.w) <= 0.25 * h && Math.abs(a.h - b.h) <= 0.25 * h) {
         // the later copy sits on top; remember where the copies underneath sit relative to it (bottom layer first): that is the shadow / outline
-        const rel = { dx: a.x - b.x, dy: a.y - b.y };
-        b.echoes = [...(a.echoes ?? []).map((e) => ({ dx: e.dx + rel.dx, dy: e.dy + rel.dy })), rel, ...(b.echoes ?? [])];
-        drop.add(a); break;
+        // (the reader's layout order is not the drawing order in every version: when the content-stream order is known, use it)
+        const keepA = a.ord !== undefined && b.ord !== undefined && a.ord > b.ord, top = keepA ? a : b, under = keepA ? b : a;
+        const rel = { dx: under.x - top.x, dy: under.y - top.y };
+        top.echoes = [...(under.echoes ?? []).map((e) => ({ dx: e.dx + rel.dx, dy: e.dy + rel.dy })), rel, ...(top.echoes ?? [])];
+        drop.add(under); if (keepA) continue; break;
       }
     }
   }
@@ -169,10 +171,12 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
     const xml = (await run("pdftotext", ["-f", String(page), "-l", String(page), "-bbox-layout", pdf, "-"], { maxBuffer: MAX })).stdout;
     const toBox = (a: string): Box => { const g = (k: string) => num(new RegExp(`${k}="([^"]+)"`).exec(a)![1]); const x0 = g("xMin"), y0 = g("yMin"), x1 = g("xMax"), y1 = g("yMax"); return { x: (x0 - offsetX) * scale, y: (y0 - offsetPt) * scale, w: (x1 - x0) * scale, h: (y1 - y0) * scale }; };
     const inSlide = (b: Box) => b.y >= -4 && b.y + b.h <= 1354 && b.x >= -4 && b.x + b.w <= 1084;
+    // the same words in content-stream order (what is drawn later is on top); layout words are matched to them by text and position
+    const rawWords = [...(await run("pdftotext", ["-raw", "-f", String(page), "-l", String(page), "-bbox", pdf, "-"], { maxBuffer: MAX }).then((r) => r.stdout).catch(() => "")).matchAll(/<word ([^>]*)>([^<]*)<\/word>/g)].map((w, i) => ({ ...toBox(w[1]), text: decode(w[2]), i }));
     const words: GWord[] = [], linesRaw: { box: Box; words: GWord[] }[] = [];
     for (const lm of xml.matchAll(/<line ([^>]*)>([\s\S]*?)<\/line>/g)) {
       const lb = toBox(lm[1]); if (!inSlide(lb)) continue;
-      const ws: GWord[] = [...lm[2].matchAll(/<word ([^>]*)>([^<]*)<\/word>/g)].map((w) => ({ ...toBox(w[1]), text: decode(w[2]) }));
+      const ws: GWord[] = [...lm[2].matchAll(/<word ([^>]*)>([^<]*)<\/word>/g)].map((w) => { const b = { ...toBox(w[1]), text: decode(w[2]) } as GWord; const m = rawWords.find((r) => r.text === b.text && Math.abs(r.x - b.x) < 0.5 && Math.abs(r.y - b.y) < 0.5 && Math.abs(r.w - b.w) < 0.5 && Math.abs(r.h - b.h) < 0.5); if (m) b.ord = m.i; return b; });
       if (!ws.length) continue;
       words.push(...ws); linesRaw.push({ box: lb, words: ws });
     }
