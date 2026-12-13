@@ -44,7 +44,7 @@ export const StyleSpec = z.object({
   archetypes: z.array(z.object({
     id: z.string(), purpose: z.string(), description: z.string(), background_token: z.string(),
     slots: z.array(z.object({
-      name: z.string(), kind: z.string(), max_words: z.number().int().positive(), max_chars: z.number().int().positive(), optional: z.boolean().default(false),
+      name: z.string(), kind: z.string(), max_words: z.number().int().positive(), max_chars: z.number().int().positive(), optional: z.boolean().default(false), from_sample: z.boolean().optional(),
     })).min(1),
     source_page: z.number().int().optional(),
   })).min(1),

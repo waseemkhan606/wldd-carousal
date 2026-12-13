@@ -166,7 +166,7 @@ import { inkColor } from "./geometry";
 import type { KitOutput } from "./kit";
 
 type SpecArch = StyleSpec["archetypes"][number];
-export type SlotDef = { name: string; kind: string; max_words: number; max_chars: number; optional: boolean };
+export type SlotDef = { name: string; kind: string; max_words: number; max_chars: number; optional: boolean; from_sample?: boolean };
 export type Cls = "head" | "tag" | "cta" | "stamp" | "list" | "body";
 export type Furn = "counter" | "logo" | "handle" | "brand" | "other";
 
@@ -337,7 +337,7 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
     if (extra.length >= 4) continue;
     const bc = blockClass(b); let name = BASE[bc], n = 1; while (taken.has(name)) name = `${BASE[bc]}_${++n}`; taken.add(name);
     const words = b.text.trim().split(/\s+/).length;
-    extra.push({ name, kind: KIND[bc], max_words: Math.max(4, Math.ceil(words * 1.6)), max_chars: Math.max(24, Math.ceil(b.text.length * 1.7)), optional: true });
+    extra.push({ name, kind: KIND[bc], max_words: Math.max(4, Math.ceil(words * 1.6)), max_chars: Math.max(24, Math.ceil(b.text.length * 1.7)), optional: true, from_sample: true });
     sample[name] = b.text;
     parts.push(`<div data-slot="${name}" data-max-size="${b.px}" data-min-size="${Math.max(14, r(b.px * 0.55))}" style="${boxCss(b, spec, bgHex)}"></div>`);
   }

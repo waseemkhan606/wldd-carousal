@@ -142,6 +142,7 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
     try { await fs.mkdir(path.join(dir, "assets"), { recursive: true }); await fs.writeFile(path.join(dir, "assets", `plate-${a.id}.png`), await makePlate(g)); plates.set(a.id, `../assets/plate-${a.id}.png`); }
     catch (e: any) { warnings.push(`Background plate skipped for ${a.id} (${String(e.message).slice(0, 80)}).`); }
   }
+  if (!stored) for (const a of spec.archetypes) { const keep = a.slots.filter((x) => !x.from_sample); if (keep.length && keep.length < a.slots.length) a.slots = keep; } // slots an earlier build added from the sample are re-derived by this one
   const skel = stored || process.env.KIT_SKELETON === "0" ? null : // ON by default now: the background plate carries the decoration (paper, rules, stamps) exactly, so the layout is measured and the look is replicated; KIT_SKELETON=0 turns it off
      await skeletonKit(spec, (id) => geoBy.get(id), logoBox && logoFurn ? { what: logoFurn.what, box: logoBox } : null, plates).catch((e) => { warnings.push(`Skeleton skipped (${String(e.message).slice(0, 100)})`); return null; });
   const skelUsable = !!skel && skel.covered.length > 0;

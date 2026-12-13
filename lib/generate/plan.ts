@@ -115,6 +115,11 @@ export type Facts = z.infer<typeof ResearchSchema>;
 
 /** What the copy may state as fact: gathered from live web search before any slide is written (the writing model has no way to know recent or specific facts). */
 export async function researchTopic(topic: string, lang: Lang, carouselId: number): Promise<Facts | null> {
+  for (let i = 0; i < 3; i++) { const f = await researchOnce(topic, lang, carouselId, i); if (f) return f; }
+  return null;
+}
+
+async function researchOnce(topic: string, lang: Lang, carouselId: number, attempt: number): Promise<Facts | null> {
   const today = new Date().toISOString().slice(0, 10);
   try {
     const { data } = await llmCall({
@@ -125,7 +130,7 @@ export async function researchTopic(topic: string, lang: Lang, carouselId: numbe
 - Do NOT use memory for facts that can change or that you are unsure of. If something the topic asks for cannot be confirmed (for example a list that cannot be verified), put it in not_found instead of guessing.
 - 8 to 20 short claims, plain English, no opinions.`,
       user: `Topic: ${topic}
-The carousel will be written in ${LANGUAGES[lang]}; research in English.`,
+The carousel will be written in ${LANGUAGES[lang]}; research in English.${attempt ? "\nA previous search attempt returned nothing usable: search with several differently worded queries (exact titles, official announcements, release calendars, news) before giving up." : ""}`,
       schema: ResearchSchema,
     });
     return data.facts.length ? data : null;
