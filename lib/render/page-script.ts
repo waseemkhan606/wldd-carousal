@@ -50,6 +50,9 @@ export const PAGE_SCRIPT = String.raw`
         && t.top >= rootRect.top + SAFE.top - SLACK && t.bottom <= rootRect.bottom - SAFE.bottom + SLACK;
   }
   function overlap(a, b) {
+    // in a template built from the look book's own layout, display type's line box (ascent + descent) legitimately reaches under the next element: only a real intrusion counts
+    const exact = !!document.querySelector("#root [data-exact]");
+    if (exact) { const t = (r) => ({ left: r.left, right: r.right, top: r.top + 0.18 * r.height, bottom: r.bottom - 0.18 * r.height }); a = t(a); b = t(b); } // the ink sits in the middle of the line box
     return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
   }
   function fits(el, rootRect) {

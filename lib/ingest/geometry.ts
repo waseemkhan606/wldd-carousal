@@ -230,6 +230,7 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
       const box = { x: (s.x - offsetX) * scale, y: (s.y - offsetPt) * scale, w: s.w * scale, h: s.h * scale };
       return { ...box, fill: s.fill, stroke: s.stroke, rotationDeg: rotation(s.pts) };
     }).filter((s) => s.w > 3 && s.h > 3 && s.y > -4 && s.y + s.h < 1354 && !(s.w > 1060 && s.h > 1300) && s.x > -4 && s.x + s.w < 1084 && (s.fill || s.stroke)); // x bounds: a strip page holds several slides, and shapes of the neighbours must not leak in
+    await addPixelOutlines(lines, refPng).catch(() => {});
     return { page, scale, offsetY: offsetPt, offsetMethod: method, words, lines, shapes: biggest(shapes, 60), referencePng: refPng, frame };
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
@@ -318,4 +319,31 @@ async function attachFonts(pdf: string, page: number, offsetPt: number, offsetX:
       l.tracked = /^(\S ){3,}/.test(r.text.trim());
     }
   } catch { /* fonts are an enhancement; geometry stands without them */ }
+}
+
+/**
+ * Display type is often outlined by a stroke the PDF carries as a path or a text render mode, not as another copy of the text.
+ * Where a big layered line has a ring of the page's dark ink hugging its fill in the rendered slide, that ring is an outline: record it.
+ */
+async function addPixelOutlines(lines: GLine[], png: Buffer): Promise<void> {
+  const cand = lines.filter((l) => l.fx?.length && l.estFontPx >= 100 && !l.fx.some((f) => Math.hypot(f.dx, f.dy) <= 0.02 * l.estFontPx));
+  if (!cand.length) return;
+  const dark = lines.map((l) => l.color).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map((c) => ({ c, v: parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16) })).sort((a, b) => a.v - b.v)[0];
+  if (!dark || dark.v > 200) return;
+  const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width, H = info.height, ch = info.channels, rgbOf = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const D = rgbOf(dark.c), dist = (o: number, c: number[]) => Math.abs(data[o] - c[0]) + Math.abs(data[o + 1] - c[1]) + Math.abs(data[o + 2] - c[2]);
+  for (const l of cand) {
+    const F = rgbOf(l.color), x0 = Math.max(0, Math.floor(l.x) - 8), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + 8), y0 = Math.max(0, Math.floor(l.y) - 8), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + 8);
+    let fill = 0, ring = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const o = (y * W + x) * ch;
+      if (dist(o, F) < 40) { fill++; continue; }
+      if (dist(o, D) >= 60) continue;
+      let near = false;
+      for (let d = 1; d <= 7 && !near; d += 3) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && dist((yy * W + xx) * ch, F) < 40) { near = true; break; } }
+      if (near) ring++;
+    }
+    if (fill > 500 && ring > 0.03 * fill) { l.fx = [{ color: dark.c, dx: 0, dy: 0 }, ...(l.fx ?? [])]; l.layers = [...new Set([...(l.layers ?? []), dark.c])]; }
+  }
 }

@@ -65,7 +65,7 @@ export function svgShapes(svgText: string, glyphs?: SvgGlyph[]): SvgShape[] {
     if (n.tag === "use") {
       const ref = (attr(n.attrs, "xlink:href") ?? attr(n.attrs, "href"))?.replace(/^#/, ""); const t = ref ? byId.get(ref) : undefined;
       const M3 = mul(M2, [1, 0, 0, 1, Number(attr(n.attrs, "x") ?? 0), Number(attr(n.attrs, "y") ?? 0)]);
-      if (glyphs && ref && /^glyph/.test(ref)) { const gy = glyphY.get(ref); glyphs.push({ x: M3[4], y: M3[5], fill: own.fill, top: gy ? M3[5] + gy[0] * M3[3] : undefined, bottom: gy ? M3[5] + gy[1] * M3[3] : undefined }); }
+      if (glyphs && ref && /^glyph/.test(ref)) { const gy = Math.abs(M3[1]) + Math.abs(M3[2]) > 0.02 * Math.abs(M3[3] || 1) ? undefined : glyphY.get(ref); /* a turned glyph has no upright extent */ glyphs.push({ x: M3[4], y: M3[5], fill: own.fill, top: gy ? M3[5] + gy[0] * M3[3] : undefined, bottom: gy ? M3[5] + gy[1] * M3[3] : undefined }); }
       if (!t) return;
       if (t.tag === "g" || t.tag === "path" || t.tag === "rect" || t.tag === "use") { if (t.tag === "g") for (const k of t.kids) walk(k, mul(M3, parseTransform(attr(t.attrs, "transform"))), depth + 1, own); else walk(t, M3, depth + 1, own); }
       return;

@@ -356,8 +356,16 @@ export async function skeletonKit(spec: StyleSpec, geoOf: (id: string) => PageGe
 
 const wordGap = (ws: { x: number; w: number }[]) => ws.slice(1).map((w, i) => Math.max(0, w.x - (ws[i].x + ws[i].w)));
 /** Text as the page really reads: letter-spaced words rebuilt from gaps; a tilted stamp, which the PDF stores letter by letter, put back into one line. */
+const copiesOf = new WeakMap<PageGeometry, [GLine, GLine][]>(); // per page: [copy, original]
+function fragmentsFrom(g: PageGeometry, kept: Set<GLine>): Set<GLine> { const out = new Set<GLine>(); for (const [c, o] of copiesOf.get(g) ?? []) if (!kept.has(c)) out.add(o); return out; }
+/** The measured lines that are letters of a tilted run (one glyph or few per line, along a slanted baseline): they only make sense together. */
+export function tiltFragments(g: PageGeometry): Set<GLine> {
+  const out = new Set<GLine>(), kept = new Set(prepareLines(g)), copies = g.lines.map((l) => l); // prepareLines registers a copy per line
+  void copies;
+  return out.size ? out : fragmentsFrom(g, kept);
+}
 export function prepareLines(g: PageGeometry): GLine[] {
-  const lines = g.lines.map((l) => ({ ...l }));
+  const pairs: [GLine, GLine][] = []; const lines = g.lines.map((l) => { const c = { ...l }; pairs.push([c, l]); return c; }); copiesOf.set(g, pairs);
   for (const l of lines) {
     const ws = g.words.filter((w) => w.x + w.w / 2 >= l.x - 2 && w.x + w.w / 2 <= l.x + l.w + 2 && w.y + w.h / 2 >= l.y - 2 && w.y + w.h / 2 <= l.y + l.h + 2).sort((a, b) => a.x - b.x);
     if (!l.tracked || ws.length < 4 || ws.filter((w) => w.text.length <= 2).length / ws.length < 0.6) continue; // only text the PDF itself marks as letter-spaced

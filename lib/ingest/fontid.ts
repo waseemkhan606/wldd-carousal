@@ -7,6 +7,7 @@ import path from "node:path";
 import sharp from "sharp";
 import type { StyleSpec } from "./spec";
 import type { PageGeometry } from "./geometry";
+import { tiltFragments } from "./skeleton";
 import { renderTextBitmaps } from "../render/renderer";
 import { regionMask, canvasMask, compareMasks } from "./inkmatch";
 
@@ -57,11 +58,12 @@ export async function identifyFonts(geos: PageGeometry[], spec: StyleSpec, lookb
 export async function measureTracking(geos: PageGeometry[], spec: StyleSpec, lookbookDir: string): Promise<number> {
   const css = await fs.readFile(path.join(lookbookDir, "fonts", "fonts.css"), "utf8").catch(() => "");
   if (!css) return 0;
-  await calibrateSizes(geos, spec, lookbookDir, css).catch(() => {});
+  const tilted = new Set<Line>(); for (const g of geos) for (const l of tiltFragments(g)) tilted.add(l);
+  await calibrateSizes(geos, spec, lookbookDir, css, tilted).catch(() => {});
   const fontOf = (name?: string) => spec.fonts.find((f) => !!name && [f.family, f.google_fonts_family ?? ""].some((n) => n && (squash(n) === squash(name) || squash(n).includes(squash(name)) || squash(name).includes(squash(n)))));
   const todo: { line: Line; family: string; weight: number }[] = [];
   for (const g of geos) for (const l of g.lines) {
-    if (l.lsPx !== undefined || l.tracked || l.rotationDeg || l.text.trim().length < 3 || l.estFontPx < 8) continue;
+    if (tilted.has(l) || l.lsPx !== undefined || l.tracked || l.rotationDeg || l.text.trim().length < 3 || l.estFontPx < 8) continue;
     const f = fontOf(l.font); if (!f) continue;
     const ws = f.weights.length ? f.weights : [400], weight = l.weight && ws.includes(l.weight) ? l.weight : ws.includes(400) ? 400 : ws[0];
     todo.push({ line: l, family: f.google_fonts_family ?? f.family, weight });
@@ -82,16 +84,17 @@ export async function measureTracking(geos: PageGeometry[], spec: StyleSpec, loo
  * the brand font at the reported size. The PDF reader's size is wrong where a font matrix scales the text or runs are stacked.
  * Only a clear difference (>6%) changes a size.
  */
-async function calibrateSizes(geos: PageGeometry[], spec: StyleSpec, lookbookDir: string, css: string): Promise<void> {
+async function calibrateSizes(geos: PageGeometry[], spec: StyleSpec, lookbookDir: string, css: string, tilted: Set<Line>): Promise<void> {
   const fontOf = (name?: string) => spec.fonts.find((f) => !!name && [f.family, f.google_fonts_family ?? ""].some((n) => n && (squash(n) === squash(name) || squash(n).includes(squash(name)) || squash(name).includes(squash(n)))));
   const todo: { line: Line; family: string; weight: number }[] = [];
   for (const g of geos) for (const l of g.lines) {
-    if (!l.glyphH || l.text.trim().length < 2 || l.estFontPx < 12) continue;
+    if (!l.glyphH || l.estFontPx < 12 || (tilted.has(l) ? l.text.trim().length !== 1 : l.text.trim().length < 2)) continue; // letters of a tilted run are measured one glyph at a time
     const f = fontOf(l.font); if (!f) continue;
     const ws = f.weights.length ? f.weights : [400];
     todo.push({ line: l, family: f.google_fonts_family ?? f.family, weight: l.weight && ws.includes(l.weight) ? l.weight : ws.includes(400) ? 400 : ws[0] });
   }
   if (!todo.length) return;
+  const groups = new Map<Line, number>();
   const probe = path.join(lookbookDir, "_sizeprobe.html");
   await fs.writeFile(probe, `<!doctype html><meta charset="utf-8"><style>${css.replace(/\.\.\/fonts\//g, "fonts/")}</style><body></body>`);
   try {
@@ -102,7 +105,13 @@ async function calibrateSizes(geos: PageGeometry[], spec: StyleSpec, lookbookDir
       for (let y = 0; y < b.ch; y++) { let hit = false; for (let x = 0; x < b.cw; x++) if (b.rgba[(y * b.cw + x) * 4] < 128) { hit = true; break; } if (hit) { if (top < 0) top = y; bot = y; } }
       if (top < 0) return;
       const ratio = line.glyphH! / (bot - top + 1);
-      if (ratio > 0.5 && ratio < 1.6 && Math.abs(ratio - 1) > 0.06) line.estFontPx = Math.round(line.estFontPx * ratio);
+      if (ratio > 0.5 && ratio < 1.6 && Math.abs(ratio - 1) > 0.06) { if (tilted.has(line)) groups.set(line, ratio); else line.estFontPx = Math.round(line.estFontPx * ratio); }
     });
+    // a tilted run is one piece of text: its letters share the median ratio of the single glyphs measured
+    for (const g of geos) {
+      const frags = [...tilted].filter((l) => g.lines.includes(l)), by = new Map<string, Line[]>();
+      for (const l of frags) { const k = `${l.font}|${Math.round(l.estFontPx / 3)}`; by.set(k, [...(by.get(k) ?? []), l]); }
+      for (const grp of by.values()) { const rs = grp.map((l) => groups.get(l)).filter((v): v is number => typeof v === "number").sort((a, b) => a - b); if (rs.length < 3) continue; const m = rs[Math.floor(rs.length / 2)]; for (const l of grp) l.estFontPx = Math.round(l.estFontPx * m); }
+    }
   } finally { await fs.rm(probe, { force: true }); }
 }
