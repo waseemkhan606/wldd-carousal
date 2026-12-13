@@ -169,7 +169,7 @@ export async function generateCopy(opts: { spec: StyleSpec; manifest: KitManifes
   const single = singleOf(opts.spec, opts.format), { system } = await buildSystem(opts.spec, opts.manifest, "copy.md", single);
   return llmCall({
     stage: "carousel.copy", tier: "text_strong", system, user: `${userMessage(opts.topic, opts.n, opts.lang, opts.spec, opts.manifest, opts.format)}\n\n${factsText(opts.facts ?? null)}`,
-    schema: CopySchema, carouselId: opts.carouselId, maxOutTokens: 8000, thinking: 2500,
+    schema: CopySchema, carouselId: opts.carouselId, maxOutTokens: 8000, thinking: 2500, timeoutMs: 120000,
   });
 }
 

@@ -84,7 +84,7 @@ async function repairCall(ctx: Ctx, carouselId: number, copy: CopyData, issues: 
     parts.push(`Slide ${idx} (archetype ${s.archetype}; budgets: ${slideSchemaText(ctx.manifest, s.archetype)})\nCurrent: ${JSON.stringify({ slots: s.slots, overrides: s.overrides })}\n${vs.length ? "Violations:\n" + vs.join("\n") : "(ok)"}`);
   }
   if (capIssues.length) parts.push(`Caption-level problems: ${capIssues.map((i) => i.msg).join("; ")}. Return the corrected fields too: `+ "`sources_note` and/or `captions` (both platforms) as needed.");
-  return llmCall({ stage: "carousel.repair", tier: "text_strong", system, user: parts.join("\n\n"), schema: RepairSchema, carouselId, maxOutTokens: 6000, thinking: 1500 });
+  return llmCall({ stage: "carousel.repair", tier: "text_strong", system, user: parts.join("\n\n"), schema: RepairSchema, carouselId, maxOutTokens: 6000, thinking: 1500, timeoutMs: 120000 });
 }
 
 export async function generateCarousel(opts: { brandId: number; topic: string; n: number; language: Lang; coverVariants?: boolean; format?: string }, progress: Progress = () => {}): Promise<{ carouselId: number; repairs: number; flags: Flags }> {
