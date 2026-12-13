@@ -15,7 +15,7 @@ import { findLogoBox, cropLogo, type LogoBox } from "./logo";
 import { alignArchetype, sanitizeHex, swapLogo, enforceFurniture, fixContrast, enforceReadable } from "./autoalign";
 const W0 = 1080;
 import { assertCredits } from "../llm/preflight";
-import { editedTemplates } from "./kitlog";
+import { editedTemplates, kitFiles } from "./kitlog";
 import { analyseLookbook } from "./anatomy";
 import { makePlate } from "./plate";
 import { identifyFonts, measureTracking } from "./fontid";
@@ -75,6 +75,9 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
   // fonts the PDF reader could not name (Type 3 fonts on older poppler) are identified by measuring text widths in the brand's fonts
   try { const fid = await identifyFonts([...geoBy.values()], spec, dir); if (fid.identified || fid.unsure) repairs.push(`font identification: ${fid.identified} line(s) identified by measurement, ${fid.unsure} undecided`); } catch (e: any) { warnings.push(`Font identification skipped (${String(e.message).slice(0, 100)}).`); }
   try { const n = await measureTracking([...geoBy.values()], spec, dir); if (n) repairs.push(`letter-spacing measured on ${n} line(s) from the PDF's real text widths`); } catch (e: any) { warnings.push(`Letter-spacing measurement skipped (${String(e.message).slice(0, 100)}).`); }
+  // A full rebuild starts from the look book again: earlier instruction edits no longer apply, so their record and undo steps go too
+  // (otherwise those templates would be treated as hand-edited and left unpolished).
+  if (!(opts.reuse || process.env.KIT_REUSE)) { const kf = kitFiles(kitDir); await Promise.all([kf.log, kf.undo].map((x) => fs.rm(x, { force: true }))).catch(() => {}); }
   // The sample posts are the ground truth for where text may sit: if they place text closer to an edge than the spec's (model-guessed) safe
   // margin, the margin is wrong, and keeping it would push every measured block away from where the look book puts it.
   if (!(opts.reuse || process.env.KIT_REUSE)) {

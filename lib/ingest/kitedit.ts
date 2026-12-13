@@ -22,9 +22,26 @@ const files = kitFiles;
 
 export const kitDirOf = (lookbookId: number) => { const lb = getLookbook(lookbookId); if (!lb) throw new Error("Look book not found"); return path.join(lookbookDir(getBrand(lb.brand_id)!.slug, lb.version), "kit"); };
 
-export async function editHistory(lookbookId: number): Promise<{ edits: KitEditRecord[]; canUndo: boolean }> {
-  const f = files(kitDirOf(lookbookId));
-  return { edits: await readJson<KitEditRecord[]>(f.log, []), canUndo: await fs.access(f.undo).then(() => true, () => false) };
+/** The kits saved before each edit, oldest first (an older save held only one kit, as a plain object). */
+async function undoStack(f: ReturnType<typeof files>): Promise<KitOutput[]> {
+  const v = await readJson<KitOutput | KitOutput[] | null>(f.undo, null);
+  return Array.isArray(v) ? v : v ? [v] : [];
+}
+
+export async function editHistory(lookbookId: number): Promise<{ edits: KitEditRecord[]; canUndo: boolean; undoDepth: number }> {
+  const f = files(kitDirOf(lookbookId)), depth = (await undoStack(f)).length;
+  return { edits: await readJson<KitEditRecord[]>(f.log, []), canUndo: depth > 0, undoDepth: depth };
+}
+
+/** What an edit must not lose: the artwork behind the text and the exact-layout flag of templates built from the look book's own layout. */
+export function preservedProblems(before: KitOutput, after: KitOutput): string[] {
+  const out: string[] = [];
+  for (const a of after.archetypes) {
+    const b = before.archetypes.find((x) => x.id === a.id); if (!b) continue;
+    for (const m of b.html.matchAll(/<img[^>]*src="(\.\.\/assets\/[^"]+)"/g)) if (!a.html.includes(m[1])) out.push(`${a.id}: the image ${m[1]} was removed; keep every <img> that is already in the template`);
+    if (/data-exact="1"/.test(b.html) && !/data-exact="1"/.test(a.html)) out.push(`${a.id}: keep data-exact="1" on the slide element`);
+  }
+  return out;
 }
 
 async function rawKit(kitDir: string): Promise<KitOutput> {
@@ -74,13 +91,14 @@ export async function editTemplates(lookbookId: number, opts: { archetype?: stri
     return next;
   };
   progress("edit", "Making the change");
-  let edit = await ask(), next = apply(edit), problems = validateKitStatic(next, spec);
-  if (problems.length) { progress("edit", "Fixing a rule the change broke"); edit = await ask(`\n\n## Your previous answer broke these rules. Return a corrected answer:\n${problems.map((p) => `- ${p}`).join("\n")}`); next = apply(edit); problems = validateKitStatic(next, spec); }
+  const check = (k: KitOutput) => [...validateKitStatic(k, spec), ...preservedProblems(kit, k)];
+  let edit = await ask(), next = apply(edit), problems = check(next);
+  if (problems.length) { progress("edit", "Fixing a rule the change broke"); edit = await ask(`\n\n## Your previous answer broke these rules. Return a corrected answer:\n${problems.map((p) => `- ${p}`).join("\n")}`); next = apply(edit); problems = check(next); }
   if (problems.length) throw new Error(`The change could not be made safely (${problems[0]}). Nothing was changed; try describing it differently.`);
 
   // save: keep the previous raw kit for undo, record the edit, then re-run the free polish/measure steps on top
   const changed = edit.archetypes.map((a) => a.id).filter((id) => kit.archetypes.some((x) => x.id === id));
-  await fs.writeFile(f.undo, JSON.stringify(kit));
+  await fs.writeFile(f.undo, JSON.stringify([...(await undoStack(f)), kit].slice(-10))); // keep the last ten steps
   await fs.writeFile(f.raw, JSON.stringify(next));
   const log = await readJson<KitEditRecord[]>(f.log, []);
   log.push({ at: new Date().toISOString(), archetypes: changed, instruction, summary: edit.summary });
@@ -93,9 +111,11 @@ export async function editTemplates(lookbookId: number, opts: { archetype?: stri
 /** Undo the last instruction: restore the raw kit saved before it. */
 export async function undoEdit(lookbookId: number, progress: Progress = () => {}): Promise<{ undone: string }> {
   const kitDir = kitDirOf(lookbookId), f = files(kitDir);
-  const prev = await readJson<KitOutput | null>(f.undo, null); if (!prev) throw new Error("Nothing to undo.");
+  const stack = await undoStack(f), prev = stack.pop(); if (!prev) throw new Error("Nothing to undo.");
   const log = await readJson<KitEditRecord[]>(f.log, []), last = log.pop();
-  await fs.writeFile(f.raw, JSON.stringify(prev)); await fs.rm(f.undo, { force: true }); await fs.writeFile(f.log, JSON.stringify(log, null, 1));
+  await fs.writeFile(f.raw, JSON.stringify(prev));
+  if (stack.length) await fs.writeFile(f.undo, JSON.stringify(stack)); else await fs.rm(f.undo, { force: true });
+  await fs.writeFile(f.log, JSON.stringify(log, null, 1));
   progress("edit", "Restoring the previous templates");
   await compileKit(lookbookId, progress, { reuse: true });
   return { undone: last?.instruction ?? "" };

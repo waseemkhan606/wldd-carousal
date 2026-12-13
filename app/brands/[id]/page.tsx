@@ -42,7 +42,7 @@ export default function BrandPage({ params }: { params: Promise<{ id: string }> 
   const [rebuildOpen, setRebuildOpen] = useState(false);
   const [delCar, setDelCar] = useState<any | null>(null);
   const [instr, setInstr] = useState(""), [target, setTarget] = useState("all"), [editing, setEditing] = useState(false), [editErr, setEditErr] = useState("");
-  const [editInfo, setEditInfo] = useState<{ edits: { at: string; archetypes: string[]; instruction: string; summary: string }[]; canUndo: boolean }>({ edits: [], canUndo: false });
+  const [editInfo, setEditInfo] = useState<{ edits: { at: string; archetypes: string[]; instruction: string; summary: string }[]; canUndo: boolean; undoDepth?: number }>({ edits: [], canUndo: false });
   const [estimate, setEstimate] = useState<{ usd: number; inr: number; note: string } | null>(null);
   const [toDelete, setToDelete] = useState<Lb | null>(null);
   const [loading, setLoading] = useState(true);
@@ -281,7 +281,7 @@ export default function BrandPage({ params }: { params: Promise<{ id: string }> 
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button className={btnPrimary} disabled={editing || busy || instr.trim().length < 4} onClick={() => applyEdit(false)}><Wand2 size={15} />{editing ? "Working…" : "Make the change"}</button>
-                {editInfo.canUndo && <button className={btnGhost} disabled={editing || busy} onClick={() => applyEdit(true)}>Undo last change</button>}
+                {editInfo.canUndo && <button className={btnGhost} disabled={editing || busy} onClick={() => applyEdit(true)}>Undo last change{(editInfo.undoDepth ?? 0) > 1 ? ` (${editInfo.undoDepth} steps saved)` : ""}</button>}
               </div>
               {(editing || editErr) && <div className="mt-3 max-w-xl"><ProgressPanel log={editProg.log} running={editing} error={editErr || undefined} flow="edit" /></div>}
               {editInfo.edits.length > 0 && (
@@ -386,6 +386,7 @@ export default function BrandPage({ params }: { params: Promise<{ id: string }> 
             <p className="text-sm text-neutral-700">This asks the vision model to regenerate the templates from your edited spec and re-measures them against your PDF.</p>
             <p className="mt-3 text-lg font-semibold">Estimated cost: {usd(estimate.usd)} ({inr(estimate.inr)})</p>
             <p className="mt-1 text-xs text-neutral-500">{estimate.note}</p>
+            {editInfo.edits.length > 0 && <p className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800" data-testid="rebuild-edit-warning">A rebuild starts from the look book again, so the {editInfo.edits.length} change{editInfo.edits.length > 1 ? "s" : ""} you made with instructions will be removed. Use "Re-polish templates (free)" to keep them.</p>}
             <div className="mt-4 flex justify-end gap-2"><button className={btnGhost} onClick={() => setRebuildOpen(false)}>Cancel</button><button className={btnPrimary} onClick={() => rebuild(false)}>Rebuild now</button></div>
           </>
         ) : <p className="text-sm text-neutral-500">Estimating cost…</p>}
