@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, FileText, Layers, ListChecks, Loader2, PencilLine, ReceiptText, RefreshCw, Trash2, Wand2 } from "lucide-react";
 import Shell from "@/components/Shell";
 import Checklist, { type CL } from "@/components/Checklist";
-import { Badge, Modal, Skeleton, Tabs, btnAccent, btnDanger, btnGhost, btnPrimary, input, toast } from "@/components/ui";
-import { api, inr, usd } from "@/lib/client";
+import { Badge, Modal, ProgressPanel, Skeleton, Tabs, btnAccent, btnDanger, btnGhost, btnPrimary, input, toast, useProgress } from "@/components/ui";
+import { api, inr, stream, usd } from "@/lib/client";
 
 type Platform = "instagram" | "linkedin";
 type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: Partial<Record<Platform, Record<string, string>>> };
@@ -37,12 +37,19 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
   const [archetype, setArchetype] = useState("");
   const [regen, setRegen] = useState(false);
   const router = useRouter();
+  const [fixText, setFixText] = useState("");
+  const [fixScope, setFixScope] = useState<"all" | "this">("all");
+  const [fixing, setFixing] = useState(false);
+  const [fixErr, setFixErr] = useState("");
+  const [fixInfo, setFixInfo] = useState<{ edits: { at: string; instruction: string; summary: string; slides: number[] }[]; canUndo: boolean; undoDepth?: number }>({ edits: [], canUndo: false });
+  const fixProg = useProgress();
   const [delOpen, setDelOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const loadChecklist = useCallback(() => { setClLoading(true); return api<CL>(`/api/carousels/${id}/checklist`).then((c) => { setCl(c); setClErr(""); }).catch((e) => setClErr(e.message)).finally(() => setClLoading(false)); }, [id]);
   const load = useCallback(() => api<Detail>(`/api/carousels/${id}`).then(setD).catch((e) => setError(e.message)), [id]);
-  useEffect(() => { load(); loadChecklist(); }, [load, loadChecklist]);
+  const loadFixes = useCallback(() => api<any>(`/api/carousels/${id}/edit`).then(setFixInfo).catch(() => setFixInfo({ edits: [], canUndo: false })), [id]);
+  useEffect(() => { load(); loadChecklist(); loadFixes(); }, [load, loadChecklist, loadFixes]);
   useEffect(() => { setDrafts({}); setArchetype(""); }, [idx]);
 
   const n = d?.carousel.copy.slides.length ?? 0;
@@ -75,6 +82,15 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
     try { await api(`/api/slides/${row.id}/regen`, { method: "POST", json: { instruction, archetype: archetype || undefined } }); setInstruction(""); toast("Slide regenerated. The other slides were not touched."); await Promise.all([load(), loadChecklist()]); }
     catch (e: any) { toast(`Regeneration failed: ${e.message}`, "err"); }
     setRegen(false);
+  }
+  async function applyFix(undo = false) {
+    setFixing(true); setFixErr(""); fixProg.reset();
+    try {
+      const r: any = await stream(`/api/carousels/${id}/edit`, undo ? { undo: true } : { instruction: fixText, slides: fixScope === "this" ? [idx] : undefined }, fixProg.push);
+      await Promise.all([load(), loadChecklist(), loadFixes()]);
+      if (undo) toast("Last change undone."); else { toast(r?.changed?.length ? `${r.summary || "Changed."} (slide${r.changed.length > 1 ? "s" : ""} ${r.changed.join(", ")})` : r?.summary || "Nothing needed to change."); setFixText(""); if (r?.unconfirmed?.length) toast("Some facts could not be confirmed: see the flags on the slide.", "info"); }
+    } catch (e: any) { setFixErr(e.message); }
+    setFixing(false);
   }
   async function recheck() {
     setRechecking(true);
@@ -127,6 +143,25 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
             <button aria-label="Next slide" onClick={() => go(idx + 1)} disabled={idx >= n} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow-md ring-1 ring-black/5 transition hover:bg-white disabled:opacity-0"><ChevronRight size={18} /></button>
           </div>
           <p className="mt-2.5 text-center text-xs text-neutral-500">Slide {idx} of {n} · {slide?.archetype} · v{row?.version}{idx === 1 && c.copy.cover ? ` · cover picked from ${c.copy.cover.considered} candidates${c.copy.cover.angle ? ` (${c.copy.cover.angle})` : ""}` : ""} · use ← → to move</p>
+          <div className="card mt-4 p-4" data-testid="carousel-fix">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Wand2 size={15} />Fix this carousel with instructions</h2>
+            <p className="mt-0.5 text-xs text-neutral-500">Say what is wrong or what to change. Only that changes; the changed text is fact-checked against the web, and you can undo it. Costs about ₹3 to ₹10.</p>
+            <textarea className={`${input} mt-2`} rows={2} value={fixText} onChange={(e) => setFixText(e.target.value)} disabled={fixing} placeholder='e.g. "Slide 3 has the wrong release date, use the official one" or "make every tag shorter"' aria-label="Instruction for this carousel" />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <select className={`${input} w-auto`} value={fixScope} onChange={(e) => setFixScope(e.target.value as "all" | "this")} disabled={fixing} aria-label="Where to apply the change">
+                <option value="all">Any slide it applies to</option>
+                <option value="this">Only slide {idx}</option>
+              </select>
+              <button className={btnPrimary} disabled={fixing || fixText.trim().length < 4} onClick={() => applyFix(false)}>{fixing ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}{fixing ? "Working…" : "Make the change"}</button>
+              {fixInfo.canUndo && <button className={btnGhost} disabled={fixing} onClick={() => applyFix(true)}>Undo last change{(fixInfo.undoDepth ?? 0) > 1 ? ` (${fixInfo.undoDepth} saved)` : ""}</button>}
+            </div>
+            {(fixing || fixErr) && <div className="mt-3"><ProgressPanel log={fixProg.log} running={fixing} error={fixErr || undefined} flow="carouselEdit" /></div>}
+            {fixInfo.edits.length > 0 && (
+              <ul className="mt-3 space-y-1.5 border-t border-neutral-100 pt-3 text-xs" data-testid="carousel-fix-history">
+                {[...fixInfo.edits].reverse().slice(0, 5).map((e, i) => <li key={i}><span className="font-medium">{e.instruction}</span><span className="text-neutral-500"> → {e.summary}{e.slides.length ? ` (slide${e.slides.length > 1 ? "s" : ""} ${e.slides.join(", ")})` : ""}</span></li>)}
+              </ul>
+            )}
+          </div>
         </div>
 
         {/* side panel */}

@@ -104,6 +104,7 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
     progress("research", "Checking the facts on the web");
     const facts = await researchTopic(topic.trim(), language, id);
     factsFor.set(id, facts);
+    await fs.mkdir(dir, { recursive: true }); await fs.writeFile(path.join(dir, "facts.json"), JSON.stringify(facts)).catch(() => {}); // later instruction edits stay inside the same facts
     progress("copy", facts ? `Writing the copy from ${facts.facts.length} verified facts` : "Writing the copy (no verified facts found: keeping it general)");
     const { data } = await generateCopy({ spec: ctx.spec, manifest: ctx.manifest, topic: topic.trim(), n, lang: language, carouselId: id, format: opts.format, facts });
     let copy: CopyData = { ...data, slides: [...data.slides].sort((a, b) => a.idx - b.idx) };
@@ -333,4 +334,144 @@ export async function rerenderCarousel(carouselId: number): Promise<{ flags: Fla
   setStatus(carouselId, Object.keys(flags).length ? "needs_review" : "ready");
   await exportAll(carouselId);
   return { flags };
+}
+
+
+// ---- instruction edits of a finished carousel ----
+export type CarouselEditRecord = { at: string; instruction: string; summary: string; slides: number[]; before: { copy: CopyData; flags: Flags } };
+const editFile = (ctx: Ctx, id: number) => path.join(carouselDir(ctx.brand.slug, id), "edits.json");
+const readEdits = async (ctx: Ctx, id: number): Promise<CarouselEditRecord[]> => { try { const v = JSON.parse(await fs.readFile(editFile(ctx, id), "utf8")); return Array.isArray(v) ? v : []; } catch { return []; } };
+const editing = new Set<number>(); // one change at a time per carousel
+const EditSchema = z.object({ summary: z.string(), slides: z.array(SlideSchema).default([]), sources_note: z.string().optional(), captions: RepairSchema.shape.captions });
+
+export async function carouselEditHistory(carouselId: number) {
+  const { ctx } = loadCtxForCarousel(carouselId), e = await readEdits(ctx, carouselId);
+  return { edits: e.map(({ at, instruction, summary, slides }) => ({ at, instruction, summary, slides })), canUndo: e.length > 0, undoDepth: e.length };
+}
+
+/** Which slides differ between two versions of the copy (and whether the captions do). */
+export function diffCopy(a: CopyData, b: CopyData) {
+  const slides = b.slides.filter((s) => JSON.stringify(s) !== JSON.stringify(a.slides.find((x) => x.idx === s.idx))).map((s) => s.idx);
+  return { slides, captions: JSON.stringify(a.captions) !== JSON.stringify(b.captions) || a.sources_note !== b.sources_note };
+}
+
+/** Render the slides that changed between `from` and `to` and save `to` (free; no model call). */
+async function applyCopy(carouselId: number, ctx: Ctx, lang: Lang, from: CopyData, to: CopyData) {
+  const d = diffCopy(from, to);
+  saveCopy(carouselId, to, getCarousel(carouselId)!.flags);
+  for (const idx of d.slides) { const s = to.slides.find((x) => x.idx === idx)!; await rerenderSlide(carouselId, ctx, lang, to, s); }
+  if (!d.slides.length) await exportAll(carouselId); // captions only
+  return d;
+}
+
+/**
+ * Change a finished carousel by instruction. The model sees the current copy, the verified facts and the brand digest, and returns only the
+ * slides it changed. Nothing is saved until the result passes every limit and rule check; the changed text is then fact-checked against the web,
+ * rewritten once if something is wrong, and whatever stays unconfirmed is flagged. Every change can be undone (the last ten are kept).
+ */
+export async function editCarousel(carouselId: number, opts: { instruction: string; slides?: number[] }, progress: Progress = () => {}) {
+  if (editing.has(carouselId)) throw new Error("A change is already running for this carousel.");
+  editing.add(carouselId);
+  try {
+    const { carousel, ctx } = loadCtxForCarousel(carouselId);
+    const orig = carousel.copy; if (!orig) throw new Error("This carousel has no copy yet.");
+    if (carousel.status === "planning" || carousel.status === "failed") throw new Error("This carousel is not finished, so it cannot be changed yet.");
+    const lang = carousel.language, n = orig.slides.length, instruction = opts.instruction.trim();
+    const scope = opts.slides?.length ? new Set(opts.slides.filter((i) => orig.slides.some((s) => s.idx === i))) : null;
+    const facts: Facts | null = await fs.readFile(path.join(carouselDir(ctx.brand.slug, carouselId), "facts.json"), "utf8").then((t) => JSON.parse(t) as Facts).catch(() => null);
+    const { system } = await buildSystem(ctx.spec, ctx.manifest, "carousel_edit.md");
+
+    /** One validated proposal on top of `base`. Throws if it cannot satisfy the limits after one correction. */
+    const propose = async (base: CopyData, what: string, only: Set<number> | null, extra?: string): Promise<{ copy: CopyData; summary: string }> => {
+      const before = validateCopy(base, ctx.spec, ctx.manifest, lang, n).map((i) => `${i.idx}|${i.msg}`);
+      let problems: string[] = [];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const user = [
+          `Topic: ${carousel.topic}\nLanguage: ${LANGUAGES[lang]}\nSlides: ${n}`,
+          `${factsText(facts)}`,
+          `Current carousel:\n${JSON.stringify({ slides: base.slides, captions: base.captions, sources_note: base.sources_note })}`,
+          only ? `You may change only these slides: ${[...only].join(", ")} (and the captions if the instruction concerns them).` : "You may change any slide.",
+          `Slot budgets of the slides in play:\n${[...new Set(base.slides.map((s) => s.archetype))].map((a) => `${a}: ${slideSchemaText(ctx.manifest, a)}`).join("\n")}`,
+          `Instruction: ${what}`,
+          extra ?? "",
+          problems.length ? `YOUR PREVIOUS ANSWER BROKE THESE RULES; fix them and return the complete corrected answer:\n${problems.map((p) => `- ${p}`).join("\n")}` : "",
+        ].filter(Boolean).join("\n\n");
+        const { data } = await llmCall({ stage: "carousel.edit", tier: "text_strong", web: true, system, user, schema: EditSchema, carouselId, maxOutTokens: 8000, thinking: 2000, timeoutMs: 150000 });
+        const next: CopyData = JSON.parse(JSON.stringify(base));
+        for (const s of data.slides) {
+          const k = next.slides.findIndex((x) => x.idx === s.idx);
+          if (k < 0 || (only && !only.has(s.idx))) continue; // never touch a slide outside the scope
+          if (!ctx.manifest.archetypes.some((a) => a.id === s.archetype)) { problems.push(`slide ${s.idx}: unknown archetype "${s.archetype}"`); continue; }
+          next.slides[k] = s;
+        }
+        if (data.captions?.instagram) next.captions.instagram = data.captions.instagram;
+        if (data.captions?.linkedin) next.captions.linkedin = data.captions.linkedin;
+        if (data.sources_note?.trim()) next.sources_note = data.sources_note.trim();
+        fixCounters(next.slides, ctx.manifest);
+        const changed = diffCopy(base, next).slides;
+        problems = [
+          ...problems.filter((p) => p.startsWith("slide") && /unknown archetype/.test(p)),
+          ...changed.flatMap((idx) => validateSlide(next.slides.find((x) => x.idx === idx)!, ctx.spec, ctx.manifest, lang, n, next.slides).map((i) => `slide ${idx}: ${i.msg}`)),
+          ...validateCopy(next, ctx.spec, ctx.manifest, lang, n).filter((i) => !before.includes(`${i.idx}|${i.msg}`)).map((i) => `${i.idx ? `slide ${i.idx}` : "captions"}: ${i.msg}`),
+        ];
+        problems = [...new Set(problems)];
+        if (!problems.length) return { copy: next, summary: data.summary.trim() };
+        if (attempt === 1) throw new Error(`The change would break the look book's limits, so nothing was changed: ${problems.slice(0, 3).join("; ")}`);
+      }
+      throw new Error("The change could not be made.");
+    };
+
+    progress("edit", "Making the change");
+    const first = await propose(orig, instruction, scope);
+    let next = first.copy;
+    if (!diffCopy(orig, next).slides.length && !diffCopy(orig, next).captions) return { summary: first.summary || "Nothing needed to change.", changed: [] as number[], unconfirmed: [] as string[] };
+
+    // fact gate on what changed
+    progress("factcheck", "Fact-checking the changed text against the web");
+    const sub = (c: CopyData): CopyData => ({ ...c, slides: c.slides.filter((s) => diffCopy(orig, { ...c, slides: [s] }).slides.includes(s.idx)) });
+    let claims = await factCheck(carousel.topic, sub(next), facts, carouselId);
+    let bad = (claims ?? []).filter((c) => c.status !== "supported");
+    if (bad.length) {
+      progress("edit", `Correcting ${bad.length} fact(s) the check could not confirm`);
+      const list = bad.map((c) => `- ${c.idx ? `slide ${c.idx}` : "captions"}: "${c.claim}" is ${c.status}${c.correction ? `. Correct: ${c.correction}` : ""}${c.source ? ` (${c.source})` : ""}`).join("\n");
+      try {
+        next = (await propose(next, "Correct the facts listed below using only confirmed facts. If one cannot be confirmed, replace it with something true and general. Change nothing else.", null, `FACTS TO CORRECT:\n${list}`)).copy;
+        claims = await factCheck(carousel.topic, sub(next), facts, carouselId);
+        bad = (claims ?? []).filter((c) => c.status !== "supported");
+      } catch { /* keep the first proposal; the remaining problems are flagged below */ }
+    }
+    const unconfirmed = claims ? bad.map((c) => `${c.idx ? "" : "captions: "}"${c.claim}" ${c.status === "wrong" ? "is contradicted by" : "could not be confirmed from"} ${c.source ?? "the web"}${c.correction ? `. Correct: ${c.correction}` : ""}`) : ["The fact check was unavailable: check the facts before posting."];
+
+    // render and save; on any failure the previous copy is put back
+    progress("render", "Re-rendering the changed slides");
+    const record: CarouselEditRecord = { at: new Date().toISOString(), instruction, summary: first.summary, slides: [], before: { copy: JSON.parse(JSON.stringify(orig)), flags: JSON.parse(JSON.stringify(carousel.flags)) } };
+    let d;
+    try { d = await applyCopy(carouselId, ctx, lang, orig, next); }
+    catch (e) { try { await applyCopy(carouselId, ctx, lang, next, orig); saveCopy(carouselId, orig, record.before.flags); } catch { /* best effort */ } throw e; }
+    record.slides = d.slides;
+    const stack = [...(await readEdits(ctx, carouselId)), record].slice(-10);
+    await fs.writeFile(editFile(ctx, carouselId), JSON.stringify(stack));
+    if (unconfirmed.length) { const cur = getCarousel(carouselId)!, flags = { ...cur.flags }; const at = String(d.slides[0] ?? 1); flags[at] = [...(flags[at] ?? []), ...unconfirmed.map((u) => `FACT: ${u}`)]; saveCopy(carouselId, cur.copy!, flags); setStatus(carouselId, "needs_review"); }
+    progress("done", "Done");
+    return { summary: first.summary, changed: d.slides, unconfirmed };
+  } finally { editing.delete(carouselId); }
+}
+
+/** Put the carousel back as it was before the last instruction edit. */
+export async function undoCarouselEdit(carouselId: number, progress: Progress = () => {}) {
+  if (editing.has(carouselId)) throw new Error("A change is already running for this carousel.");
+  editing.add(carouselId);
+  try {
+    const { carousel, ctx } = loadCtxForCarousel(carouselId), stack = await readEdits(ctx, carouselId), last = stack.pop();
+    if (!last || !carousel.copy) throw new Error("Nothing to undo.");
+    progress("render", "Restoring the previous version");
+    const cur = carousel.copy; saveCopy(carouselId, last.before.copy, last.before.flags);
+    const d = diffCopy(cur, last.before.copy);
+    for (const idx of d.slides) { const s = last.before.copy.slides.find((x) => x.idx === idx)!; await rerenderSlide(carouselId, ctx, carousel.language, last.before.copy, s); }
+    saveCopy(carouselId, last.before.copy, last.before.flags); setStatus(carouselId, Object.keys(last.before.flags).length ? "needs_review" : "ready");
+    await exportAll(carouselId);
+    if (stack.length) await fs.writeFile(editFile(ctx, carouselId), JSON.stringify(stack)); else await fs.rm(editFile(ctx, carouselId), { force: true });
+    progress("done", "Done");
+    return { undone: last.instruction };
+  } finally { editing.delete(carouselId); }
 }
