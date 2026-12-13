@@ -78,7 +78,7 @@ export function classify(blocks: SBlock[], shapes: GShape[]): SkBlock[] {
     const boxed = boxes.filter((s) => inside(b, s)).sort((a, c) => a.w * a.h - c.w * c.h)[0];
     const below = blocks.filter((o) => o !== b && o.y > b.y + b.h - 4 && o.x < b.x + b.w && o.x + o.w > b.x).map((o) => o.y);
     const free = (below.length ? Math.min(...below) : 1290) - b.y - 18;
-    const maxH = Math.max(b.h, Math.min(free, b.h * 1.4 + b.px * 0.6));
+    const maxH = boxed && b.lines.length === 1 ? b.h : Math.max(b.h, Math.min(free, b.h * 1.4 + b.px * 0.6)); // one line on a slip or card stays one line (the text shrinks to fit) and never spills out of it
     let role: SkRole;
     if (/^\d{1,2}\s*[/·]\s*\d{1,2}$/.test(b.text.trim())) role = { name: "slide counter", kind: "counter", furniture: true };
     else if (b.y >= 1130 && b.px <= 0.45 * maxPx && !boxed) role = { name: "", kind: "static", static: true };
