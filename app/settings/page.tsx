@@ -14,6 +14,7 @@ const TIERS: Record<string, string> = {
   kit_strong: "Building the slide templates from the look book (one-time per brand): the layout-critical step",
   vision_strong: "Look book ingest (one-time per brand): reads the PDF and builds the templates",
   text_strong: "Writing copy, repair, regeneration and cover direction (the per-carousel call)",
+  fact_check: "Web research and fact-checking of every carousel (use the most capable model)",
   text_cheap: "Light text tasks",
   vision_cheap: "Fidelity checks and picking the best cover",
 };

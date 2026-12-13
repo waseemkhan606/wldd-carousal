@@ -123,7 +123,7 @@ async function researchOnce(topic: string, lang: Lang, carouselId: number, attem
   const today = new Date().toISOString().slice(0, 10);
   try {
     const { data } = await llmCall({
-      stage: "carousel.research", tier: "text_strong", web: true, timeoutMs: 90000, maxOutTokens: 4000, carouselId,
+      stage: "carousel.research", tier: "fact_check", web: true, timeoutMs: 90000, maxOutTokens: 4000, carouselId,
       system: `You are a fact researcher for a social media carousel. Today is ${today}. Use web search to find the facts needed to cover the topic accurately and specifically. Return ONLY JSON: {"facts":[{"claim","source","date"}],"not_found":[...]}.
 - Every claim must be supported by a search result you actually read; "source" is that page's site or URL, "date" the date it states (e.g. a release date, a figure's year).
 - Be specific and exact: names, titles, dates, numbers, places. Prefer official sources and reputable outlets. Where sources disagree, give the most authoritative one and say so in the claim.
@@ -147,7 +147,7 @@ export async function factCheck(topic: string, copy: CopyData, facts: Facts | nu
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const { data } = await llmCall({
-        stage: "carousel.factcheck", tier: "text_strong", web: true, timeoutMs: 120000, maxOutTokens: 5000, carouselId,
+        stage: "carousel.factcheck", tier: "fact_check", web: true, timeoutMs: 120000, maxOutTokens: 5000, carouselId,
         system: `You are a strict fact-checker. Today is ${today}. Use web search. A carousel was written for a topic; check EVERYTHING in it that can be true or false: names, titles, dates, numbers, places, who stars in or made what, rankings, and the claims implied by wording.
 Also check the topic's own conditions: if the topic says "December 2026", every item must really release/occur in December 2026 (not another month or year, not a rumour); if it says "5 biggest", the items must really be among the biggest by a stated measure, and the count must be right.
 Return ONLY JSON {"claims":[{"idx","claim","status","correction","source"}]}. idx is the slide number (0 for captions). status: "supported" (confirmed by a source you read), "unsupported" (you could not confirm it), "wrong" (a source contradicts it or it breaks the topic's conditions). Give "correction" (the right fact) and "source" for every non-supported claim. List supported claims briefly too. Do not flag opinions, hype or style, only facts. Never guess: if you cannot find a source, the claim is "unsupported".`,
