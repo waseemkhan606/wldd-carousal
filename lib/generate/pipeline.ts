@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getBrand, listLookbooks } from "../db/repo";
 import { createCarousel, getCarousel, saveCopy, setStatus, upsertSlide, listSlides, carouselDir, setRenderInfo, getRenderInfo, type CopyData, type Flags, type Lang, type SlideCopy, type RenderInfo } from "../db/carousels";
 import { loadCtx, loadCtxForCarousel, type Ctx } from "./ctx";
-import { researchTopic, factsText, type Facts, generateCopy, buildSystem, requirementsText, slideSchemaText, RepairSchema, SlideSchema } from "./plan";
+import { researchTopic, factCheck, factsText, type Facts, generateCopy, buildSystem, requirementsText, slideSchemaText, RepairSchema, SlideSchema } from "./plan";
 import { applyPlan, fixCounters, singleOf } from "./plan";
 import { assertCredits } from "../llm/preflight";
 import { capSlideWords, validateCopy, validateSlide, slotsFor, words, plain, type Issue } from "./validate";
@@ -196,8 +196,35 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
         }
       }
     } catch (e: any) { progress("review", `Self-correction skipped (${String(e.message).slice(0, 90)})`); }
+    // the fact gate: nothing ships on the strength of the writer's own word. The finished copy is checked against the live web; whatever is wrong
+    // or unconfirmed is rewritten from the checked facts (or removed), up to two rounds; anything still unconfirmed is flagged for the owner.
+    const factIssues: Issue[] = [];
+    for (let round = 0; round < 3; round++) {
+      progress("factcheck", round ? "Re-checking the corrected facts" : "Fact-checking every claim against the web");
+      const claims = await factCheck(topic.trim(), copy, factsFor.get(id) ?? null, id);
+      factIssues.length = 0;
+      if (!claims) { factIssues.push({ idx: 0, platform: "both", msg: "FACT CHECK UNAVAILABLE: the facts in this carousel were not independently verified; check them before posting" }); break; }
+      const bad = claims.filter((c) => c.status !== "supported");
+      for (const c of bad) factIssues.push({ idx: c.idx, platform: "both", msg: `FACT ${c.status === "wrong" ? "WRONG" : "UNCONFIRMED"}: "${c.claim}"${c.correction ? `. Correct: ${c.correction}` : ""}${c.source ? ` (${c.source})` : ""}` });
+      if (!bad.length || round === 2) break;
+      progress("repair", `Correcting ${bad.length} fact(s) the check could not confirm`);
+      try {
+        const { data: fix } = await repairCall(ctx, id, copy, factIssues.map((i) => ({ ...i, msg: `${i.msg}. Rewrite the sentence using only confirmed facts; if it cannot be confirmed, remove the claim and say something true and general instead.` })), language, n, topic);
+        const changed = new Set<number>();
+        for (const s2 of fix.slides) { const k = copy.slides.findIndex((x) => x.idx === s2.idx); if (k >= 0 && factIssues.some((i) => i.idx === s2.idx) && !validateSlide(s2, ctx.spec, ctx.manifest, language, n, copy.slides).length) { copy.slides[k] = s2; changed.add(s2.idx); } }
+        if (fix.captions?.instagram && factIssues.some((i) => i.idx === 0)) copy.captions.instagram = fix.captions.instagram;
+        if (fix.captions?.linkedin && factIssues.some((i) => i.idx === 0)) copy.captions.linkedin = fix.captions.linkedin;
+        if (fix.sources_note?.trim()) copy.sources_note = fix.sources_note.trim();
+        fixCounters(copy.slides, ctx.manifest);
+        if (changed.size) await renderIssues(copy.slides.filter((x) => changed.has(x.idx)));
+        saveCopy(id, copy, flagsFrom(issues));
+        for (const s2 of copy.slides) { const f = files.get(s2.idx)!; upsertSlide(id, s2.idx, s2.archetype, f.ig, f.li, s2.overrides); setRenderInfo(id, s2.idx, f.info); }
+        await exportAll(id);
+      } catch (e: any) { progress("repair", `Fact correction failed (${String(e.message).slice(0, 100)}); flagging instead`); break; }
+    }
+    issues = [...issues, ...factIssues];
     // final flags reflect the FINAL copy (the self-correction pass may have fixed or changed slides after the first check)
-    const finalFlags = flagsFrom([...validateCopy(copy, ctx.spec, ctx.manifest, language, n), ...issues.filter((i) => /layout:|does not fit/.test(i.msg) && !validateCopy(copy, ctx.spec, ctx.manifest, language, n).some((v) => v.idx === i.idx && v.msg === i.msg))]);
+    const finalFlags = flagsFrom([...factIssues, ...validateCopy(copy, ctx.spec, ctx.manifest, language, n), ...issues.filter((i) => /layout:|does not fit/.test(i.msg) && !validateCopy(copy, ctx.spec, ctx.manifest, language, n).some((v) => v.idx === i.idx && v.msg === i.msg))]);
     saveCopy(id, copy, finalFlags);
     setStatus(id, Object.keys(finalFlags).length ? "needs_review" : "ready");
     progress("done", Object.keys(finalFlags).length ? `${Object.keys(finalFlags).length} slide(s) flagged for review` : "Ready");
