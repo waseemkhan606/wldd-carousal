@@ -18,7 +18,7 @@ describe("svgShapes: slides placed through <use> / <g transform>", () => {
   it("applies nested translate transforms", () => { const t = svgShapes(svg).find((x) => x.w < 60)!; expect([t.x, t.y]).toEqual([10, 20]); expect(t.fill).toBe("#0000FF"); });
   it("reports each glyph's origin and paint, so layered text can be read", () => {
     const g: any[] = []; svgShapes(`<svg><defs><g id="glyph-0-0"><path d="M 0 0 L 5 0"/></g></defs><g fill="rgb(100%, 0%, 0%)"><use xlink:href="#glyph-0-0" x="12" y="34"/></g></svg>`, g);
-    expect(g).toEqual([{ x: 12, y: 34, fill: "#FF0000" }]);
+    expect(g).toEqual([{ x: 12, y: 34, fill: "#FF0000", top: 34, bottom: 34 }]);
   });
 });
 

@@ -28,7 +28,7 @@ const paint = (a: string, name: string) => {
 
 type Node = { tag: string; attrs: string; kids: Node[]; id?: string };
 
-export type SvgGlyph = { x: number; y: number; fill?: string };
+export type SvgGlyph = { x: number; y: number; fill?: string; top?: number; bottom?: number }; // top/bottom: the glyph outline's vertical extent on the page (origin + path extent)
 /** `glyphs`, when given, receives the origin and paint of every glyph drawn: text layers (outline, shadow, fill) each carry their own colour. */
 export function svgShapes(svgText: string, glyphs?: SvgGlyph[]): SvgShape[] {
   const svg = svgText.replace(/xlink:href="data:[^"]*"/g, 'xlink:href="data:"').replace(/href="data:[^"]*"/g, 'href="data:"');
@@ -41,6 +41,9 @@ export function svgShapes(svgText: string, glyphs?: SvgGlyph[]): SvgShape[] {
     stack[stack.length - 1].kids.push(node); if (node.id && !/^glyph/.test(node.id)) byId.set(node.id, node);
     if (!self) stack.push(node);
   }
+  // vertical extent of each glyph outline, relative to its origin (the baseline)
+  const glyphY = new Map<string, [number, number]>();
+  for (const m of svg.matchAll(/<g[^>]*\sid="(glyph-[^"]+)"[^>]*>\s*<path[^>]*\sd="([^"]*)"/g)) { const v = num(m[2]); const ys: number[] = []; for (let i = 1; i < v.length; i += 2) ys.push(v[i]); if (ys.length) glyphY.set(m[1], [Math.min(...ys), Math.max(...ys)]); }
   const out: SvgShape[] = []; let budget = 300000;
   const skip = new Set(["defs", "clipPath", "mask", "filter", "symbol", "pattern", "linearGradient", "radialGradient", "style"]);
   const walk = (n: Node, m: M, depth: number, inherited: { fill?: string; stroke?: string }) => {
@@ -62,7 +65,7 @@ export function svgShapes(svgText: string, glyphs?: SvgGlyph[]): SvgShape[] {
     if (n.tag === "use") {
       const ref = (attr(n.attrs, "xlink:href") ?? attr(n.attrs, "href"))?.replace(/^#/, ""); const t = ref ? byId.get(ref) : undefined;
       const M3 = mul(M2, [1, 0, 0, 1, Number(attr(n.attrs, "x") ?? 0), Number(attr(n.attrs, "y") ?? 0)]);
-      if (glyphs && ref && /^glyph/.test(ref)) glyphs.push({ x: M3[4], y: M3[5], fill: own.fill });
+      if (glyphs && ref && /^glyph/.test(ref)) { const gy = glyphY.get(ref); glyphs.push({ x: M3[4], y: M3[5], fill: own.fill, top: gy ? M3[5] + gy[0] * M3[3] : undefined, bottom: gy ? M3[5] + gy[1] * M3[3] : undefined }); }
       if (!t) return;
       if (t.tag === "g" || t.tag === "path" || t.tag === "rect" || t.tag === "use") { if (t.tag === "g") for (const k of t.kids) walk(k, mul(M3, parseTransform(attr(t.attrs, "transform"))), depth + 1, own); else walk(t, M3, depth + 1, own); }
       return;

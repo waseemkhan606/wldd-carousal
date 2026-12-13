@@ -20,16 +20,20 @@ const r = Math.round;
 export function mergeFragments(lines: GLine[]): GLine[] {
   const out: GLine[] = [];
   for (const l of [...lines].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const prev = out.find((p) => {
-      const oy = Math.min(p.y + p.h, l.y + l.h) - Math.max(p.y, l.y);
-      const gap = l.x - (p.x + p.w);
-      return oy > 0.6 * Math.min(p.h, l.h) && gap > -4 && gap < Math.max(6, 0.5 * Math.min(p.estFontPx, l.estFontPx)) && (p.font === l.font || l.w < 0.2 * p.w) && dist(p.color, l.color) < 90;
-    });
+    // a fragment may sit to the right of the line it belongs to, or (when it is a few px higher and so read first) to its left
+    const side = (p: GLine) => {
+      const oy = Math.min(p.y + p.h, l.y + l.h) - Math.max(p.y, l.y), lim = Math.max(6, 0.5 * Math.min(p.estFontPx, l.estFontPx));
+      if (!(oy > 0.6 * Math.min(p.h, l.h) && (p.font === l.font || l.w < 0.2 * p.w || p.w < 0.2 * l.w) && dist(p.color, l.color) < 90)) return 0;
+      const gapR = l.x - (p.x + p.w), gapL = p.x - (l.x + l.w);
+      return gapR > -4 && gapR < lim ? 1 : gapL > -4 && gapL < lim ? -1 : 0;
+    };
+    const prev = out.find((p) => side(p) !== 0);
     if (!prev) { out.push({ ...l }); continue; }
-    const tight = l.x - (prev.x + prev.w) < 0.18 * prev.estFontPx || /^[₹$€£¥]$/.test(prev.text.trim().slice(-1)) && /^[\d]/.test(l.text);
-    prev.text = tight ? prev.text + l.text : prev.text + " " + l.text;
-    const x1 = Math.max(prev.x + prev.w, l.x + l.w), y0 = Math.min(prev.y, l.y), y1 = Math.max(prev.y + prev.h, l.y + l.h);
-    prev.w = x1 - prev.x; prev.y = y0; prev.h = y1 - y0;
+    const dir = side(prev), gap = dir === 1 ? l.x - (prev.x + prev.w) : prev.x - (l.x + l.w);
+    const tight = gap < 0.18 * prev.estFontPx || (dir === 1 && /^[₹$€£¥]$/.test(prev.text.trim().slice(-1)) && /^[\d]/.test(l.text));
+    prev.text = dir === 1 ? (tight ? prev.text + l.text : prev.text + " " + l.text) : (tight ? l.text + prev.text : l.text + " " + prev.text);
+    const x0 = Math.min(prev.x, l.x), x1 = Math.max(prev.x + prev.w, l.x + l.w), y0 = Math.min(prev.y, l.y), y1 = Math.max(prev.y + prev.h, l.y + l.h);
+    prev.x = x0; prev.w = x1 - x0; prev.y = y0; prev.h = y1 - y0;
   }
   return out;
 }
@@ -87,7 +91,9 @@ export function classify(blocks: SBlock[], shapes: GShape[]): SkBlock[] {
     else if (b.y > 950 && b.text.split(/\s+/).length <= 4) role = { name: nm("cta"), kind: "cta" };
     else if (b.px >= 0.35 * maxPx && b.px > headline.px * 0.4 && b !== headline) role = { name: nm("subhead"), kind: "headline" };
     else role = { name: nm("body"), kind: "body" };
-    return { ...b, role, boxed, maxH };
+    // one line of text inside a tilted card / slip / pill is tilted with it
+    const rot = b.rotationDeg ?? (boxed?.rotationDeg && Math.abs(boxed.rotationDeg) >= 0.4 && b.lines.length === 1 ? boxed.rotationDeg : undefined);
+    return { ...b, rotationDeg: rot, role, boxed, maxH };
   });
 }
 
@@ -135,7 +141,7 @@ export function skeletonFor(g: PageGeometry, spec: StyleSpec, bgToken: string, v
     slots.push({ name: b.role.name, kind: b.role.kind, max_words: Math.max(4, Math.ceil(words * 1.6)), max_chars: Math.max(24, Math.ceil(b.text.length * 1.7)), optional: false });
     return `<div data-slot="${b.role.name}" data-max-size="${b.px}" data-min-size="${Math.max(14, r(b.px * 0.55))}" style="${css(b)}"></div>`;
   }).join("\n  ");
-  const html = `<div class="slide" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(bgToken)})">\n  ${shapeHtml}\n  ${els}\n</div>`;
+  const html = `<div class="slide" data-exact="1" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(bgToken)})">\n  ${shapeHtml}\n  ${els}\n</div>`;
   return { html, sample_slots: sample, slots, blocks };
 }
 
@@ -199,9 +205,11 @@ function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
   let top = b.lines[0].y + b.lines[0].h / 2 - pitch / 2; const slack = multi ? Math.max(b.px * 0.15, b.w * 0.04) : b.px * 0.6;
   let left = b.x, width = b.w + slack;
   if (b.align === "center") left = b.x - slack / 2; else if (b.align === "right") left = b.x - slack;
-  if (!multi && b.align === "left") width = Math.max(width, 1080 - 60 - b.x);
-  if (!multi && b.align === "right") { left = 60; width = b.x + b.w - 60; }
-  if (!multi && b.align === "center") { const half = Math.min(b.x + b.w / 2, 1080 - (b.x + b.w / 2)) - 60; left = b.x + b.w / 2 - half; width = half * 2; }
+  const tilted = !!b.rotationDeg && !multi; // a tilted line's measured box is its bounding box: centre on it and turn about the centre
+  if (tilted) { width = b.w + Math.max(b.px * 0.5, 0.08 * b.w); left = b.x + b.w / 2 - width / 2; }
+  else if (!multi && b.align === "left") width = Math.max(width, 1080 - 60 - b.x);
+  if (!multi && !tilted && b.align === "right") { left = 60; width = b.x + b.w - 60; }
+  if (!multi && !tilted && b.align === "center") { const half = Math.min(b.x + b.w / 2, 1080 - (b.x + b.w / 2)) - 60; left = b.x + b.w / 2 - half; width = half * 2; }
   // the spec's safe margins hold for every slot and furniture box (a tilted stamp is positioned by its centre and left alone)
   if (!b.rotationDeg) {
     const m = spec.layout.margins_px, mg = typeof m === "number" ? { top: m, right: m, bottom: m, left: m } : m;
@@ -219,7 +227,7 @@ function boxCss(b: SkBlock, spec: StyleSpec, bgHex: string): string {
     if (outline) fxCss += `-webkit-text-stroke:0.045em ${tok(outline.color)};paint-order:stroke fill;`;
     if (shadows.length) fxCss += `text-shadow:${shadows.map((f) => `${em(f.dx)} ${em(f.dy)} 0 ${tok(f.color)}`).join(",")};`;
   }
-  return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(h)}px;${fxCss}font-family:var(${fontVar(fr.role)});${wt && wt !== 400 ? `font-weight:${wt};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : b.ls && Math.abs(b.ls) > 0.012 * b.px ? `letter-spacing:${b.ls}px;` : ""}${b.rotationDeg ? `transform:rotate(${b.rotationDeg}deg);white-space:nowrap;` : ""}`;
+  return `position:absolute;left:${r(left)}px;top:${r(top)}px;width:${r(width)}px;height:${r(h)}px;${fxCss}font-family:var(${fontVar(fr.role)});${wt && wt !== 400 ? `font-weight:${wt};` : ""}font-size:${b.px}px;line-height:${lh.toFixed(3)};color:${colour};text-align:${tilted ? "center" : b.align === "single" ? "left" : b.align};${b.upper ? "text-transform:uppercase;" : ""}${b.tracked ? "letter-spacing:.14em;" : b.ls && Math.abs(b.ls) > 0.012 * b.px ? `letter-spacing:${b.ls}px;` : ""}${b.rotationDeg ? `transform:rotate(${b.rotationDeg}deg);white-space:nowrap;` : ""}`;
 }
 
 const corner = (position: string) => ({ right: /right/i.test(position), bottom: /bottom|foot/i.test(position) });
@@ -327,7 +335,7 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
     const fc = s.fill ? nearestColor(s.fill, spec) : undefined, sc = s.stroke ? nearestColor(s.stroke, spec) : undefined;
     return `<div style="position:absolute;left:${r(s.x)}px;top:${r(s.y)}px;width:${r(s.w)}px;height:${r(s.h)}px;${fc ? `background:var(${colorVar(fc.token)});` : ""}${sc ? `border:3px solid var(${colorVar(sc.token)});` : ""}${s.rotationDeg ? `transform:rotate(${s.rotationDeg}deg);` : ""}"></div>`;
   });
-  return { html: `<div class="slide" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(a.background_token)})">\n  ${plate ? `<img src="${plate}" alt="" style="position:absolute;left:0;top:0;width:1080px;height:1350px;display:block">` : shapes.join("\n  ")}\n  ${parts.join("\n  ")}\n</div>`, sample_slots: sample, extra, unshown };
+  return { html: `<div class="slide" data-exact="1" style="position:relative;width:1080px;height:1350px;overflow:hidden;background:var(${colorVar(a.background_token)})">\n  ${plate ? `<img src="${plate}" alt="" style="position:absolute;left:0;top:0;width:1080px;height:1350px;display:block">` : shapes.join("\n  ")}\n  ${parts.join("\n  ")}\n</div>`, sample_slots: sample, extra, unshown };
 }
 
 export type SkelKit = { kit: KitOutput; covered: string[]; missing: string[]; notes: string[]; extra: Record<string, SlotDef[]>; unshown: Record<string, string[]> };
@@ -371,7 +379,9 @@ export function prepareLines(g: PageGeometry): GLine[] {
     if (run.length < 4 || Math.abs(a) > 0.6) continue;
     run.forEach((l) => taken.add(l));
     const steps = run.slice(1).map((l, i) => l.x - run[i].x), st = median(steps.filter((v) => v > 0)) || 1;
-    const text = run.map((l, i) => (i && run[i].x - (run[i - 1].x + run[i - 1].w) > Math.max(1.0 * st, s0.estFontPx * 0.4) * 0.9 && run[i].x - run[i - 1].x > 1.6 * st ? " " : "") + l.text.trim()).join("");
+    // a word space is a visual gap clearly wider than the typical gap between letters (compared by gap, not by step: wide letters make steps vary)
+    const gaps = run.slice(1).map((l, i) => l.x - (run[i].x + run[i].w)), gMed = median(gaps), wordGap = Math.max(gMed + 0.2 * s0.estFontPx, 0.3 * s0.estFontPx);
+    const text = run.map((l, i) => (i && run[i].x - (run[i - 1].x + run[i - 1].w) > wordGap ? " " : "") + l.text.trim()).join("");
     const x0 = run[0].x, x1 = Math.max(...run.map((l) => l.x + l.w)), mxx = (x0 + x1) / 2, h = run.reduce((t, l) => t + l.h, 0) / run.length;
     out.push({ ...run[0], text, x: x0, w: x1 - x0, y: a * mxx + c - h / 2, h, align: "center", tracked: true, rotationDeg: Math.round(Math.atan(a) * 1800 / Math.PI) / 10 });
   }

@@ -19,7 +19,9 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
     for (const col of new Set([l.color, ...(l.layers ?? [])])) {
     if (!/^#[0-9a-f]{6}$/i.test(col)) continue;
     const ink = rgb(col);
-    const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad);
+    // display type: the measured line box is far taller than the glyphs, and anything inside it but outside the glyphs is not text
+    const gy0 = l.inkY ? Math.floor(l.inkY[0]) - pad : -Infinity, gy1 = l.inkY ? Math.ceil(l.inkY[1]) + pad : Infinity;
+    const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad, gy0), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad, gy1);
     // a pixel is text if it is clearly closer to the ink than to the background of its own row
     for (let y = y0; y <= y1; y++) {
       const bgO = (y * W + Math.max(0, x0 - 1)) * ch;
@@ -32,7 +34,7 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
     }
     }
     {
-      const bx0 = Math.max(0, Math.floor(l.x) - pad), bx1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), by0 = Math.max(0, Math.floor(l.y) - pad), by1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad);
+      const bx0 = Math.max(0, Math.floor(l.x) - pad), bx1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), by0 = Math.max(0, Math.floor(l.y) - pad, l.inkY ? Math.floor(l.inkY[0]) - pad : 0), by1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad, l.inkY ? Math.ceil(l.inkY[1]) + pad : H);
       // Big type is made of large connected shapes; a pattern behind it (halftone dots, hatching) in the same colour is many tiny ones.
       // Without this filter every dot inside the headline's box is "ink" and the pattern is wiped out under the whole headline.
       if (l.estFontPx >= 60) {
@@ -47,9 +49,23 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
       for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (lm[y * W + x]) mask[y * W + x] = 1;
     }
     {
-    const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad);
+    const x0 = Math.max(0, Math.floor(l.x) - pad), x1 = Math.min(W - 1, Math.ceil(l.x + l.w) + pad), y0 = Math.max(0, Math.floor(l.y) - pad, l.inkY ? Math.floor(l.inkY[0]) - pad : 0), y1 = Math.min(H - 1, Math.ceil(l.y + l.h) + pad, l.inkY ? Math.ceil(l.inkY[1]) + pad : H);
     // 2px halo: anti-aliased edges
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (mask[y * W + x] === 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const yy = y + dy, xx = x + dx; if (yy >= y0 && yy <= y1 && xx >= x0 && xx <= x1 && !mask[yy * W + xx]) mask[yy * W + xx] = 2; }
+    }
+  }
+  // The edges of drawn shapes (a slip's border, a card's outline) are often the same colour as the text on them and run through the
+  // text's box. They are not text: pixels on a shape's stroke are never erased.
+  const strokes = g.shapes.filter((s) => s.stroke && s.w > 40 && s.h > 20 && !(s.w > 1000 && s.h > 1200));
+  if (strokes.length) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!mask[y * W + x]) continue;
+      for (const s of strokes) {
+        const cx = s.x + s.w / 2, cy = s.y + s.h / 2, a = -((s.rotationDeg ?? 0) * Math.PI) / 180, dx = x - cx, dy = y - cy;
+        const u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a), ex = Math.abs(u) - s.w / 2, ey = Math.abs(v) - s.h / 2;
+        const d = ex > 0 || ey > 0 ? Math.hypot(Math.max(ex, 0), Math.max(ey, 0)) : -Math.max(ex, ey);
+        if (d <= 5) { mask[y * W + x] = 0; break; }
+      }
     }
   }
   // fill: a short gap (a thin stroke) is bridged along its row, which keeps ruled lines, edges and frames intact. A wide gap (the

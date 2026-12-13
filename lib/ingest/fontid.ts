@@ -57,6 +57,7 @@ export async function identifyFonts(geos: PageGeometry[], spec: StyleSpec, lookb
 export async function measureTracking(geos: PageGeometry[], spec: StyleSpec, lookbookDir: string): Promise<number> {
   const css = await fs.readFile(path.join(lookbookDir, "fonts", "fonts.css"), "utf8").catch(() => "");
   if (!css) return 0;
+  await calibrateSizes(geos, spec, lookbookDir, css).catch(() => {});
   const fontOf = (name?: string) => spec.fonts.find((f) => !!name && [f.family, f.google_fonts_family ?? ""].some((n) => n && (squash(n) === squash(name) || squash(n).includes(squash(name)) || squash(name).includes(squash(n)))));
   const todo: { line: Line; family: string; weight: number }[] = [];
   for (const g of geos) for (const l of g.lines) {
@@ -73,5 +74,35 @@ export async function measureTracking(geos: PageGeometry[], spec: StyleSpec, loo
     let n = 0;
     todo.forEach(({ line }, i) => { const ls = bmp[i]?.ls; if (typeof ls === "number" && Math.abs(ls) > 0.012 * line.estFontPx && Math.abs(ls) < 0.2 * line.estFontPx) { line.lsPx = Math.round(ls * 100) / 100; n++; } });
     return n;
+  } finally { await fs.rm(probe, { force: true }); }
+}
+
+/**
+ * Font size from the PDF's own glyph outlines: the drawn vertical extent of a line's glyphs against the extent of the same text set in
+ * the brand font at the reported size. The PDF reader's size is wrong where a font matrix scales the text or runs are stacked.
+ * Only a clear difference (>6%) changes a size.
+ */
+async function calibrateSizes(geos: PageGeometry[], spec: StyleSpec, lookbookDir: string, css: string): Promise<void> {
+  const fontOf = (name?: string) => spec.fonts.find((f) => !!name && [f.family, f.google_fonts_family ?? ""].some((n) => n && (squash(n) === squash(name) || squash(n).includes(squash(name)) || squash(name).includes(squash(n)))));
+  const todo: { line: Line; family: string; weight: number }[] = [];
+  for (const g of geos) for (const l of g.lines) {
+    if (!l.glyphH || l.text.trim().length < 2 || l.estFontPx < 12) continue;
+    const f = fontOf(l.font); if (!f) continue;
+    const ws = f.weights.length ? f.weights : [400];
+    todo.push({ line: l, family: f.google_fonts_family ?? f.family, weight: l.weight && ws.includes(l.weight) ? l.weight : ws.includes(400) ? 400 : ws[0] });
+  }
+  if (!todo.length) return;
+  const probe = path.join(lookbookDir, "_sizeprobe.html");
+  await fs.writeFile(probe, `<!doctype html><meta charset="utf-8"><style>${css.replace(/\.\.\/fonts\//g, "fonts/")}</style><body></body>`);
+  try {
+    const bmp = await renderTextBitmaps(probe, todo.map(({ line, family, weight }) => ({ text: line.text.replace(/\s+/g, " ").trim(), family, weight, size: line.estFontPx, w: Math.ceil(line.estFontPx * line.text.length * 1.4) + 40, h: Math.ceil(line.estFontPx * 2) })));
+    todo.forEach(({ line }, i) => {
+      const b = bmp[i]; if (!b) return;
+      let top = -1, bot = -1;
+      for (let y = 0; y < b.ch; y++) { let hit = false; for (let x = 0; x < b.cw; x++) if (b.rgba[(y * b.cw + x) * 4] < 128) { hit = true; break; } if (hit) { if (top < 0) top = y; bot = y; } }
+      if (top < 0) return;
+      const ratio = line.glyphH! / (bot - top + 1);
+      if (ratio > 0.5 && ratio < 1.6 && Math.abs(ratio - 1) > 0.06) line.estFontPx = Math.round(line.estFontPx * ratio);
+    });
   } finally { await fs.rm(probe, { force: true }); }
 }

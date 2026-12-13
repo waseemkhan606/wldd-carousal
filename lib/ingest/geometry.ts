@@ -14,7 +14,7 @@ const MAX = 128 * 1024 * 1024;
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type GWord = Box & { text: string; echoes?: { dx: number; dy: number }[] };
-export type GLine = Box & { text: string; color: string; align: "left" | "center" | "right" | "single"; estFontPx: number; layers?: string[]; fx?: { color: string; dx: number; dy: number }[]; font?: string; weight?: number; tracked?: boolean; rotationDeg?: number; lsPx?: number };
+export type GLine = Box & { text: string; color: string; align: "left" | "center" | "right" | "single"; estFontPx: number; layers?: string[]; glyphH?: number; inkY?: [number, number]; fx?: { color: string; dx: number; dy: number }[]; font?: string; weight?: number; tracked?: boolean; rotationDeg?: number; lsPx?: number };
 export type GShape = Box & { fill?: string; stroke?: string; rotationDeg?: number };
 export type PageGeometry = {
   page: number; scale: number; offsetY: number; offsetMethod: "svg-fill" | "full-page" | "unknown";
@@ -213,7 +213,12 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
         }
       }
       found.sort((p, q) => p.at - q.at);
+      // the top copy's outline extent on the page: the exact size of what is drawn (the PDF reader's per-run sizes disagree for layered type)
+      { const tops = topG.map(({ q }) => q.top).filter((v): v is number => typeof v === "number"), bots = topG.map(({ q }) => q.bottom).filter((v): v is number => typeof v === "number"); if (tops.length === topG.length && tops.length) l.glyphH = (Math.max(...bots) - Math.min(...tops)) * scale; }
       const under = found.filter((f) => f.at < topG[0].i); // copies drawn before the fill are underneath it
+      // vertical extent of what is really drawn (top copy's outlines, plus the offsets of the copies under it): the line box of display type is far taller than its glyphs
+      { const tops = topG.map(({ q }) => q.top).filter((v): v is number => typeof v === "number"), bots = topG.map(({ q }) => q.bottom).filter((v): v is number => typeof v === "number");
+        if (tops.length === topG.length && tops.length) { const dys = under.map((f) => f.dy); l.inkY = [(Math.min(...tops) - offsetPt) * scale + Math.min(0, ...dys), (Math.max(...bots) - offsetPt) * scale + Math.max(0, ...dys)]; } }
       if (!under.length) continue;
       l.color = top[0]; (l as GLine & { topFill?: string }).topFill = top[0]; l.layers = [...new Set([...under.map((f) => f.color), top[0]])];
       l.fx = under.map((f) => ({ color: f.color, dx: f.dx, dy: f.dy }));

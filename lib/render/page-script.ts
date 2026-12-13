@@ -85,12 +85,14 @@ export const PAGE_SCRIPT = String.raw`
   }
   // Content slots must never print over each other: shrink the upper one, and if it is already at its minimum, push the lower one down.
   function resolveCollisions(els, rootRect) {
+    // a template built from the look book's measured layout keeps the look book's own spacing: the breathing-room rule is for invented layouts
+    const exact = !!document.querySelector("#root [data-exact]");
     const live = () => els.filter((e) => getComputedStyle(e).display !== "none" && e.textContent);
     for (let pass = 0; pass < 14; pass++) {
       const L = live(); let hit = null;
       // two content slots that stack must keep breathing room (a quarter of the upper line's size, at least 14px), not just avoid overlapping
       const room = (a, b) => { const ra = textRect(a), rb = textRect(b), up = ra.top <= rb.top ? [a, ra] : [b, rb], lo = ra.top <= rb.top ? rb : ra, g = Math.max(14, 0.25 * parseFloat(getComputedStyle(up[0]).fontSize)); return Math.min(ra.right, rb.right) > Math.max(ra.left, rb.left) + 4 && lo.top < up[1].bottom + g && lo.bottom > up[1].top; };
-      for (let i = 0; i < L.length && !hit; i++) for (let j = i + 1; j < L.length; j++) if (!L[i].contains(L[j]) && !L[j].contains(L[i]) && (overlap(textRect(L[i]), textRect(L[j])) || room(L[i], L[j]))) { hit = [L[i], L[j]]; break; }
+      for (let i = 0; i < L.length && !hit; i++) for (let j = i + 1; j < L.length; j++) if (!L[i].contains(L[j]) && !L[j].contains(L[i]) && (overlap(textRect(L[i]), textRect(L[j])) || (!exact && room(L[i], L[j])))) { hit = [L[i], L[j]]; break; }
       if (!hit) return;
       const [a, b] = textRect(hit[0]).top <= textRect(hit[1]).top ? hit : [hit[1], hit[0]];
       const min = parseFloat(a.dataset.minSize || "") || 12, cur = parseFloat(getComputedStyle(a).fontSize);
