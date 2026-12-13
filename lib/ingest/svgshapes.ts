@@ -43,7 +43,7 @@ export function svgShapes(svgText: string, glyphs?: SvgGlyph[]): SvgShape[] {
   }
   // vertical extent of each glyph outline, relative to its origin (the baseline)
   const glyphY = new Map<string, [number, number]>();
-  for (const m of svg.matchAll(/<g[^>]*\sid="(glyph-[^"]+)"[^>]*>\s*<path[^>]*\sd="([^"]*)"/g)) { const v = num(m[2]); const ys: number[] = []; for (let i = 1; i < v.length; i += 2) ys.push(v[i]); if (ys.length) glyphY.set(m[1], [Math.min(...ys), Math.max(...ys)]); }
+  for (const m of svg.matchAll(/<(?:g|symbol)[^>]*\sid="(glyph[^"]+)"[^>]*>\s*<path[^>]*\sd="([^"]*)"/g)) { const v = num(m[2]); const ys: number[] = []; for (let i = 1; i < v.length; i += 2) ys.push(v[i]); if (ys.length) glyphY.set(m[1], [Math.min(...ys), Math.max(...ys)]); }
   const out: SvgShape[] = []; let budget = 300000;
   const skip = new Set(["defs", "clipPath", "mask", "filter", "symbol", "pattern", "linearGradient", "radialGradient", "style"]);
   const walk = (n: Node, m: M, depth: number, inherited: { fill?: string; stroke?: string }) => {

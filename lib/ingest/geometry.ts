@@ -78,8 +78,10 @@ async function pageSvgShapes(pdf: string, page: number, dir: string, glyphs?: Sv
 export async function findFrames(pdf: string, page: number, info: PdfInfo): Promise<Frame[]> {
   const dir = await tmp();
   try {
-    const shapes = await pageSvgShapes(pdf, page, dir);
+    const shapes = await pageSvgShapes(pdf, page, dir), pageIsSlide = Math.abs(info.heightPt - info.widthPt * 1.25) < 3;
     const cand = shapes.filter((s) => s.fill && s.w >= Math.max(100, info.widthPt * 0.12) && s.w / s.h >= 0.7 && s.w / s.h <= 0.84 && s.x >= -2 && s.y >= -2)
+      // the page's own background rectangle is not a slide unless the page itself is a 4:5 slide (the reader's version decides whether it is reported at all)
+      .filter((s) => pageIsSlide || !(s.w >= 0.97 * info.widthPt && s.h >= 0.97 * info.heightPt))
       .sort((a, b) => b.w * b.h - a.w * a.h);
     const frames: Frame[] = [];
     for (const c of cand) {
@@ -312,7 +314,10 @@ async function attachFonts(pdf: string, page: number, offsetPt: number, offsetX:
     }).filter(Boolean) as { x: number; y: number; w: number; h: number; f: { size: number; family: string; color: string }; text: string }[];
     for (const l of lines) {
       const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
-      const r = runs.filter((u) => cx >= u.x - 6 && cx <= u.x + u.w + 6 && cy >= u.y - 6 && cy <= u.y + u.h + 6).sort((a, b) => b.text.replace(/\s/g, "").length - a.text.replace(/\s/g, "").length)[0]
+      const hits = runs.filter((u) => cx >= u.x - 6 && cx <= u.x + u.w + 6 && cy >= u.y - 6 && cy <= u.y + u.h + 6).sort((a, b) => b.text.replace(/\s/g, "").length - a.text.replace(/\s/g, "").length);
+      // a stacked line is several runs; some readers cannot name the font of one of them (a stroked Type 3 copy shows up as "Times"): take a named one
+      const generic = (u: { f: { family: string } }) => /^(times|helvetica|arial|courier|serif|sans-serif|symbol|unknown)/i.test(u.f.family);
+      const r = (hits[0] && generic(hits[0]) ? hits.find((u) => !generic(u) && u.text.replace(/\s/g, "").length >= 0.6 * hits[0].text.replace(/\s/g, "").length) : undefined) ?? hits[0]
         ?? runs.filter((u) => Math.abs(u.y - l.y) < l.h && u.x < l.x + l.w && u.x + u.w > l.x)[0];
       if (!r) continue;
       l.font = normFam(r.f.family); l.weight = normaliseFontName(r.f.family).weight ?? undefined; l.estFontPx = Math.round(r.f.size * scale); l.color = r.f.color;
