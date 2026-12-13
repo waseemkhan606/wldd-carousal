@@ -396,8 +396,9 @@ export function prepareLines(g: PageGeometry): GLine[] {
     // a word space is a visual gap clearly wider than the typical gap between letters (compared by gap, not by step: wide letters make steps vary)
     const gaps = run.slice(1).map((l, i) => l.x - (run[i].x + run[i].w)), gMed = median(gaps), wordGap = Math.max(gMed + 0.2 * s0.estFontPx, 0.3 * s0.estFontPx);
     const text = run.map((l, i) => (i && run[i].x - (run[i - 1].x + run[i - 1].w) > wordGap ? " " : "") + l.text.trim()).join("");
+    const letterGaps = gaps.filter((v) => v <= wordGap); // the spacing between letters of the same word: the look book's tracking
     const x0 = run[0].x, x1 = Math.max(...run.map((l) => l.x + l.w)), mxx = (x0 + x1) / 2, h = run.reduce((t, l) => t + l.h, 0) / run.length;
-    out.push({ ...run[0], text, x: x0, w: x1 - x0, y: a * mxx + c - h / 2, h, align: "center", tracked: true, rotationDeg: Math.round(Math.atan(a) * 1800 / Math.PI) / 10 });
+    out.push({ ...run[0], text, x: x0, w: x1 - x0, y: a * mxx + c - h / 2, h, align: "center", tracked: false, lsPx: Math.max(0, Math.round(median(letterGaps) * 100) / 100), rotationDeg: Math.round(Math.atan(a) * 1800 / Math.PI) / 10 });
   }
   return [...lines.filter((l) => !taken.has(l)), ...out];
 }
