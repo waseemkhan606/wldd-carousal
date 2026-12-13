@@ -20,6 +20,7 @@ export type PageGeometry = {
   page: number; scale: number; offsetY: number; offsetMethod: "svg-fill" | "full-page" | "unknown";
   words: GWord[]; lines: GLine[]; shapes: GShape[]; referencePng: Buffer; // referencePng: exact 1080x1350 crop of the slide
   frame?: Frame;
+  textlessPng?: Buffer; // the same 1080x1350 crop drawn from the PDF's own vector data with every glyph left out: the artwork exactly as it is under the text
 };
 
 const num = (s: string) => Number(s);
@@ -160,6 +161,16 @@ function biggest<T extends { w: number; h: number }>(shapes: T[], n: number): T[
   return shapes.filter((x) => keep.has(x));
 }
 
+/** The page's own drawing with all glyphs removed, cropped to the slide frame at 1080x1350. Text drawn as outlines (not glyphs) stays in it; the caller checks. */
+async function renderTextless(svgFile: string, frame: Frame): Promise<Buffer> {
+  let svg = (await fs.readFile(svgFile, "utf8")).replace(/<use\b[^>]*href="#glyph[^"]*"[^>]*\/>/g, "");
+  // only the slide's own rectangle is drawn (a strip page is many slides wide): the root's viewBox becomes the frame, its size 1080x1350 px
+  const root = /<svg\b[^>]*>/.exec(svg); if (!root) throw new Error("no svg root");
+  const tag = root[0].replace(/\s(width|height|viewBox)="[^"]*"/g, "").replace("<svg", `<svg width="1080px" height="1350px" viewBox="${frame.x} ${frame.y} ${frame.w} ${frame.w * 1.25}"`);
+  svg = svg.replace(root[0], tag);
+  return sharp(Buffer.from(svg), { density: 72 }).resize(1080, 1350, { fit: "fill" }).removeAlpha().png().toBuffer();
+}
+
 export async function extractGeometry(pdf: string, page: number, info: PdfInfo, frame?: Frame): Promise<PageGeometry | null> {
   if (!frame) { const fr = await findFrames(pdf, page, info); if (!fr.length) return null; frame = fr[0]; }
   const scale = 1080 / frame.w;
@@ -237,7 +248,8 @@ export async function extractGeometry(pdf: string, page: number, info: PdfInfo, 
       return { ...box, fill: s.fill, stroke: s.stroke, rotationDeg: rotation(s.pts) };
     }).filter((s) => s.w > 3 && s.h > 3 && s.y > -4 && s.y + s.h < 1354 && !(s.w > 1060 && s.h > 1300) && s.x > -4 && s.x + s.w < 1084 && (s.fill || s.stroke)); // x bounds: a strip page holds several slides, and shapes of the neighbours must not leak in
     await addPixelOutlines(lines, refPng).catch(() => {});
-    return { page, scale, offsetY: offsetPt, offsetMethod: method, words, lines, shapes: biggest(shapes, 60), referencePng: refPng, frame };
+    const textlessPng = await renderTextless(path.join(dir, "p.svg"), frame).catch((e) => { if (process.env.PLATE_DEBUG) console.error("textless failed", e.message); return undefined; });
+    return { page, scale, offsetY: offsetPt, offsetMethod: method, words, lines, shapes: biggest(shapes, 60), referencePng: refPng, frame, textlessPng };
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

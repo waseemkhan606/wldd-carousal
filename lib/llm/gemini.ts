@@ -17,7 +17,7 @@ export async function geminiCall(c: ProviderCall): Promise<RawResult> {
       headers: { "x-goog-api-key": c.apiKey, "content-type": "application/json" }, // header, never the URL, so keys can't leak into logs
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: c.system }] }, contents,
-        generationConfig: { responseMimeType: "application/json", responseJsonSchema: c.jsonSchema, temperature: 0.4, maxOutputTokens: c.maxOutTokens, ...(c.thinking ? { thinkingConfig: { thinkingBudget: c.thinking } } : {}) },
+        ...(c.web ? { tools: [{ google_search: {} }] } : {}), generationConfig: { ...(c.web ? {} : { responseMimeType: "application/json", responseJsonSchema: c.jsonSchema }), temperature: 0.4, maxOutputTokens: c.maxOutTokens, ...(c.thinking ? { thinkingConfig: { thinkingBudget: c.thinking } } : {}) },
       }),
       signal: AbortSignal.timeout(c.timeoutMs),
     });

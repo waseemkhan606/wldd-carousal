@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getBrand, listLookbooks } from "../db/repo";
 import { createCarousel, getCarousel, saveCopy, setStatus, upsertSlide, listSlides, carouselDir, setRenderInfo, getRenderInfo, type CopyData, type Flags, type Lang, type SlideCopy, type RenderInfo } from "../db/carousels";
 import { loadCtx, loadCtxForCarousel, type Ctx } from "./ctx";
-import { generateCopy, buildSystem, requirementsText, slideSchemaText, RepairSchema, SlideSchema } from "./plan";
+import { researchTopic, factsText, type Facts, generateCopy, buildSystem, requirementsText, slideSchemaText, RepairSchema, SlideSchema } from "./plan";
 import { applyPlan, fixCounters, singleOf } from "./plan";
 import { assertCredits } from "../llm/preflight";
 import { capSlideWords, validateCopy, validateSlide, slotsFor, words, plain, type Issue } from "./validate";
@@ -18,6 +18,8 @@ import { ensureGuidelines } from "../ingest/guidelines";
 import { llmCall } from "../llm/router";
 
 export type Progress = (stage: string, detail?: string) => void;
+/** The researched facts of each carousel made in this process, so a repair rewrite stays inside them. */
+const factsFor = new Map<number, Facts | null>();
 const pad = (i: number) => String(i).padStart(2, "0");
 
 /** Text integrity / font failures are never user-fixable flags: they mean the render can't be trusted. */
@@ -73,6 +75,7 @@ async function repairCall(ctx: Ctx, carouselId: number, copy: CopyData, issues: 
   const capIssues = issues.filter((i) => i.idx === 0 && !full);
   const { system } = await buildSystem(ctx.spec, ctx.manifest);
   const parts: string[] = [`REPAIR for the carousel on "${topic}" (${LANGUAGES[lang]}, ${n} slides). Requirements:\n${requirementsText(ctx.spec, n, ctx.manifest, singleOf(ctx.spec, copy.format))}`];
+  if (factsFor.has(carouselId)) parts.push(factsText(factsFor.get(carouselId) ?? null));
   if (full) parts.push(`The slide count is wrong. Return ALL ${n} slides, keeping good ones as they are.`);
   else parts.push(`Return ONLY the failing slides listed below (same idx), corrected. Keep everything that already works. You may change a slide's archetype only if a violation is about archetype or background order.`);
   for (const idx of full ? copy.slides.map((s) => s.idx) : bad) {
@@ -98,8 +101,11 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
   const id = createCarousel(brandId, lb.id, topic.trim(), n, language);
   const dir = carouselDir(brand.slug, id);
   try {
-    progress("copy", "Writing the copy: one cheap call for both platforms");
-    const { data } = await generateCopy({ spec: ctx.spec, manifest: ctx.manifest, topic: topic.trim(), n, lang: language, carouselId: id, format: opts.format });
+    progress("research", "Checking the facts on the web");
+    const facts = await researchTopic(topic.trim(), language, id);
+    factsFor.set(id, facts);
+    progress("copy", facts ? `Writing the copy from ${facts.facts.length} verified facts` : "Writing the copy (no verified facts found: keeping it general)");
+    const { data } = await generateCopy({ spec: ctx.spec, manifest: ctx.manifest, topic: topic.trim(), n, lang: language, carouselId: id, format: opts.format, facts });
     let copy: CopyData = { ...data, slides: [...data.slides].sort((a, b) => a.idx - b.idx) };
     if (copy.format && !ctx.spec.formats.some((f) => f.id === copy.format)) copy.format = ctx.spec.formats.find((f) => f.kind === "carousel")?.id; // unknown id from the model
 

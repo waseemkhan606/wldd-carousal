@@ -115,5 +115,22 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
       else { const s = ((left ?? right ?? x) + y * W) * ch; for (let c = 0; c < ch; c++) out[o + c] = data[s + c]; }
     }
   }
+  // Best source of all: the PDF's own artwork with the glyphs left out. Where it provably matches the reference (everywhere outside the
+  // erased area) and the erased area really changed in it (the text was glyphs), it replaces the reconstruction, dots and all.
+  if (g.textlessPng) {
+    const tl = (await sharp(g.textlessPng).removeAlpha().raw().toBuffer({ resolveWithObject: true }));
+    if (tl.info.width === W && tl.info.height === H) {
+      let diff = 0, n = 0; const big: number[] = [];
+      for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) if (!mask[y * W + x]) { const o = (y * W + x) * ch, d = Math.abs(data[o] - tl.data[o]) + Math.abs(data[o + 1] - tl.data[o + 1]) + Math.abs(data[o + 2] - tl.data[o + 2]); big.push(d); diff += d; n++; }
+      big.sort((p, q) => p - q);
+      let changed = 0, m = 0; for (let i = 0; i < mask.length; i += 3) if (mask[i]) { m++; const o = i * ch; if (Math.abs(data[o] - tl.data[o]) + Math.abs(data[o + 1] - tl.data[o + 1]) + Math.abs(data[o + 2] - tl.data[o + 2]) > 60) changed++; }
+      const med = big[Math.floor(big.length / 2)] ?? 99, p90 = big[Math.floor(big.length * 0.9)] ?? 999;
+      if (process.env.PLATE_DEBUG) console.error("textless match", { n, med, p90, mean: diff / Math.max(1, n), changed, m });
+      if (n > 500 && med <= 6 && p90 <= 60 && m > 0 && changed / m > 0.5) {
+        for (let i = 0; i < mask.length; i++) if (mask[i]) { const o = i * ch; for (let c = 0; c < ch; c++) out[o + c] = tl.data[o + c]; }
+        return sharp(out, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+      }
+    }
+  }
   return sharp(out, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
 }

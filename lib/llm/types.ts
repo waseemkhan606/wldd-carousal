@@ -12,6 +12,7 @@ export type LlmRequest<T extends z.ZodTypeAny> = {
   lookbookId?: number | null;
   timeoutMs?: number;       // default 45s per brief; ingest passes more
   maxOutTokens?: number;
+  web?: boolean;            // ground the answer in live web search results
   thinking?: number;        // cap on reasoning tokens (cost control); omitted = provider default
 };
 
@@ -32,5 +33,5 @@ export class ProviderError extends Error {
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
 export type ProviderCall = {
-  model: string; system: string; messages: ChatMsg[]; images: Buffer[]; jsonSchema: unknown; timeoutMs: number; maxOutTokens?: number; thinking?: number; apiKey: string;
+  model: string; system: string; messages: ChatMsg[]; images: Buffer[]; jsonSchema: unknown; timeoutMs: number; maxOutTokens?: number; thinking?: number; web?: boolean; apiKey: string;
 };

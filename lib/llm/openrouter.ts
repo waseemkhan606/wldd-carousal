@@ -18,6 +18,7 @@ export async function openrouterCall(c: ProviderCall): Promise<RawResult> {
       body: JSON.stringify({
         model: c.model, messages: msgs, usage: { include: true }, temperature: 0.4,
         max_tokens: c.maxOutTokens,
+        ...(c.web ? { plugins: [{ id: "web", max_results: 8 }] } : {}),
         // Gemini 3.x reasons by default and the thinking shares max_tokens with the answer: unbounded, it can eat the whole budget and leave no JSON (empty response). Keep it short unless a call asks for more.
         ...(c.thinking ? { reasoning: { max_tokens: c.thinking } } : /^google\/gemini-[34]/.test(c.model) ? { reasoning: { effort: "low" } } : {}),
         response_format: { type: "json_schema", json_schema: { name: "result", strict: false, schema: /^anthropic\//.test(c.model) ? anthropicSafe(c.jsonSchema) : c.jsonSchema } },

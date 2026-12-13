@@ -44,7 +44,7 @@ export async function llmCall<T extends z.ZodTypeAny>(req: LlmRequest<T>): Promi
       const t0 = Date.now();
       let raw: RawResult;
       try {
-        raw = await withDeadline(CALLS[provider]({ model, system: req.system, messages, images: req.images ?? [], jsonSchema, timeoutMs: req.timeoutMs ?? 45000, maxOutTokens: req.maxOutTokens, thinking: req.thinking, apiKey }), (req.timeoutMs ?? 45000) + 10000);
+        raw = await withDeadline(CALLS[provider]({ model, system: req.system, messages, images: req.images ?? [], jsonSchema, timeoutMs: req.timeoutMs ?? 45000, maxOutTokens: req.maxOutTokens, thinking: req.thinking, web: req.web, apiKey }), (req.timeoutMs ?? 45000) + 10000);
       } catch (e: any) {
         logCall(mkUsage(provider, model, req, null, Date.now() - t0, n > 0), false, req);
         causes.push(e instanceof ProviderError ? `${provider}: ${e.kind}: ${redact(e.message, apiKey)}` : `${provider}: ${redact(String(e), apiKey)}`);

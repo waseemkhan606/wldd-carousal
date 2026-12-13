@@ -107,10 +107,40 @@ export function userMessage(topic: string, n: number, lang: Lang, spec: StyleSpe
   return `Topic: ${topic}\nNumber of slides N: ${n}\nLanguage: ${LANGUAGES[lang]}${f ? `\nUse this carousel format: ${f.id} (${f.name}: ${f.description})` : ""}\nRequirements:\n${requirementsText(spec, n, manifest)}`;
 }
 
-export async function generateCopy(opts: { spec: StyleSpec; manifest: KitManifest; topic: string; n: number; lang: Lang; carouselId: number; format?: string }) {
+export const ResearchSchema = z.object({
+  facts: z.array(z.object({ claim: z.string(), source: z.string().optional(), date: z.string().optional() })),
+  not_found: z.array(z.string()).optional(),
+});
+export type Facts = z.infer<typeof ResearchSchema>;
+
+/** What the copy may state as fact: gathered from live web search before any slide is written (the writing model has no way to know recent or specific facts). */
+export async function researchTopic(topic: string, lang: Lang, carouselId: number): Promise<Facts | null> {
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const { data } = await llmCall({
+      stage: "carousel.research", tier: "text_strong", web: true, timeoutMs: 90000, maxOutTokens: 4000, carouselId,
+      system: `You are a fact researcher for a social media carousel. Today is ${today}. Use web search to find the facts needed to cover the topic accurately and specifically. Return ONLY JSON: {"facts":[{"claim","source","date"}],"not_found":[...]}.
+- Every claim must be supported by a search result you actually read; "source" is that page's site or URL, "date" the date it states (e.g. a release date, a figure's year).
+- Be specific and exact: names, titles, dates, numbers, places. Prefer official sources and reputable outlets. Where sources disagree, give the most authoritative one and say so in the claim.
+- Do NOT use memory for facts that can change or that you are unsure of. If something the topic asks for cannot be confirmed (for example a list that cannot be verified), put it in not_found instead of guessing.
+- 8 to 20 short claims, plain English, no opinions.`,
+      user: `Topic: ${topic}
+The carousel will be written in ${LANGUAGES[lang]}; research in English.`,
+      schema: ResearchSchema,
+    });
+    return data.facts.length ? data : null;
+  } catch (e) { console.error("[research] failed:", (e as Error).message); return null; }
+}
+
+export const factsText = (f: Facts | null): string => f
+  ? `VERIFIED FACTS (web research, ${new Date().toISOString().slice(0, 10)}). Every factual statement on any slide or in any caption (names, titles, dates, numbers, places, rankings) must come from this list, restated exactly. Add nothing factual from memory.
+${f.facts.map((x, i) => `${i + 1}. ${x.claim}${x.date ? ` [${x.date}]` : ""}${x.source ? ` (source: ${x.source})` : ""}`).join("\n")}${f.not_found?.length ? `\nCOULD NOT BE VERIFIED (do not state these): ${f.not_found.join("; ")}` : ""}`
+  : `NO VERIFIED FACTS were found for this topic. Write only generally true, timeless statements; do not name specific titles, dates, figures or events. Say in sources_note that specifics were not verified.`;
+
+export async function generateCopy(opts: { spec: StyleSpec; manifest: KitManifest; topic: string; n: number; lang: Lang; carouselId: number; format?: string; facts?: Facts | null }) {
   const single = singleOf(opts.spec, opts.format), { system } = await buildSystem(opts.spec, opts.manifest, "copy.md", single);
   return llmCall({
-    stage: "carousel.copy", tier: "text_strong", system, user: userMessage(opts.topic, opts.n, opts.lang, opts.spec, opts.manifest, opts.format),
+    stage: "carousel.copy", tier: "text_strong", system, user: `${userMessage(opts.topic, opts.n, opts.lang, opts.spec, opts.manifest, opts.format)}\n\n${factsText(opts.facts ?? null)}`,
     schema: CopySchema, carouselId: opts.carouselId, maxOutTokens: 8000, thinking: 2500,
   });
 }
