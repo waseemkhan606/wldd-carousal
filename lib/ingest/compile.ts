@@ -152,11 +152,14 @@ export async function compileKit(lookbookId: number, progress: Progress = () => 
     for (const [id, ex] of Object.entries(skel.extra)) { const a = spec.archetypes.find((x) => x.id === id); if (a) { a.slots.push(...ex); added.push(`${id}: ${ex.map((e) => e.name).join(", ")}`); } }
     const relaxed: string[] = [];
     for (const [id, names] of Object.entries(skel.unshown)) { const a = spec.archetypes.find((x) => x.id === id); if (a) for (const n of names) { const sl = a.slots.find((x) => x.name === n); if (sl && !sl.optional) { sl.optional = true; relaxed.push(`${id}: ${n}`); } } }
+    const capped: string[] = [];
+    for (const [id, caps] of Object.entries(skel.capacity)) { const a = spec.archetypes.find((x) => x.id === id); if (a) for (const [n, c] of Object.entries(caps)) { const sl = a.slots.find((x) => x.name === n); if (sl && (c.chars < sl.max_chars || c.words < sl.max_words)) { capped.push(`${id}.${n} ${Math.min(c.chars, sl.max_chars)} chars`); sl.max_chars = Math.min(c.chars, sl.max_chars); sl.max_words = Math.min(c.words, sl.max_words); } } }
+    if (capped.length) warnings.push(`Display-size text has a fixed box, so its length limit follows the look book's sample: ${capped.join("; ")}.`);
     const tightened: string[] = [];
     for (const [id, names] of Object.entries(skel.structural)) { const a = spec.archetypes.find((x) => x.id === id); if (a) for (const n of names) { const sl = a.slots.find((x) => x.name === n); if (sl && sl.optional) { sl.optional = false; tightened.push(`${id}: ${n}`); } } }
     if (tightened.length) warnings.push(`Slots whose card, slip or display type would stand empty are now required, so generated posts always fill them: ${tightened.join("; ")}.`);
     if (relaxed.length) { warnings.push(`The look book's sample posts do not show these slots, so they are optional in the templates: ${relaxed.join("; ")}.`); }
-    if (added.length || relaxed.length || tightened.length) {
+    if (added.length || relaxed.length || tightened.length || capped.length) {
       db().prepare("UPDATE lookbooks SET spec_json=? WHERE id=?").run(JSON.stringify(spec), lookbookId); await fs.writeFile(path.join(dir, "spec.json"), JSON.stringify(spec, null, 2)).catch(() => {});
       if (added.length) warnings.push(`The look book's samples show text lines the style spec had no slot for. Added as optional slots: ${added.join("; ")}.`);
     }

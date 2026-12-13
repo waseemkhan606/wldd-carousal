@@ -127,7 +127,10 @@ export async function makePlate(g: PageGeometry): Promise<Buffer> {
       const med = big[Math.floor(big.length / 2)] ?? 99, p90 = big[Math.floor(big.length * 0.9)] ?? 999;
       if (process.env.PLATE_DEBUG) console.error("textless match", { n, med, p90, mean: diff / Math.max(1, n), changed, m });
       if (n > 500 && med <= 6 && p90 <= 60 && m > 0 && changed / m > 0.5) {
-        for (let i = 0; i < mask.length; i++) if (mask[i]) { const o = i * ch; for (let c = 0; c < ch; c++) out[o + c] = tl.data[o + c]; }
+        // the erased pixels, and everything inside each text line's box (plus a margin): leftover edge pixels of the glyphs are not caught by the mask
+        const region = Uint8Array.from(mask);
+        for (const l of g.lines) { if (!l.text.trim()) continue; for (let y = Math.max(0, Math.floor(l.y - 16)); y <= Math.min(H - 1, Math.ceil(l.y + l.h + 16)); y++) for (let x = Math.max(0, Math.floor(l.x - 16)); x <= Math.min(W - 1, Math.ceil(l.x + l.w + 16)); x++) region[y * W + x] = 1; }
+        for (let i = 0; i < region.length; i++) if (region[i]) { const o = i * ch; for (let c = 0; c < ch; c++) out[o + c] = tl.data[o + c]; }
         return sharp(out, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
       }
     }
