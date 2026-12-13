@@ -305,7 +305,7 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
     // optional slot with no counterpart in this sample: room under the content, styled like the body text
     // style from a block of the same kind; with none, a headline slot borrows the largest text and every other kind the smallest non-headline text, never the headline's size
     const sc0 = slotClass(s), small = [...blocksUsed].filter((b) => blockClass(b) !== "head").sort((p, q) => p.px - q.px)[0];
-    const same = blocksUsed.find((b) => blockClass(b) === sc0) ?? (sc0 === "head" ? [...blocksUsed].sort((p, q) => q.px - p.px)[0] : (sc0 === "body" ? donor : small ?? donor));
+    const same = blocksUsed.find((b) => blockClass(b) === sc0) ?? (sc0 === "head" ? ([...blocksUsed].filter((b) => blockClass(b) !== "head").sort((p, q) => q.px - p.px)[0] ?? [...blocksUsed].sort((p, q) => q.px - p.px)[0]) : (sc0 === "body" ? donor : small ?? donor));
     const height = r(Math.min(same.px * 2.6, 200)), left = Math.max(60, r(same.x)), width = Math.max(300, 1020 - left);
     // the nearest free band to "under the content": not on top of any measured text or box (a slot dropped onto the sample's own elements is junk)
     const taken = [...all.filter((o) => !o.role.furniture).map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h })), ...g.shapes.filter((x) => x.w > 60 && x.h > 30 && !(x.w > 1000 && x.h > 1200)).map((x) => ({ x: x.x, y: x.y, w: x.w, h: x.h }))];
@@ -317,6 +317,7 @@ export function skeletonForSpec(g: PageGeometry, spec: StyleSpec, a: SpecArch, v
   }
   for (const [si, bi] of slotOf) {
     const s = a.slots[si], b = byY[bi]; used.add(b);
+    if (b.px < 70 && !b.role.furniture && slotClass(s) !== "body" && slotClass(s) !== "list" && b.lines.length === 1 && g.shapes.some((sh) => sh.fill && sh.w > 60 && sh.h > 30 && !(sh.w > 1000 && sh.h > 1200) && inside(b, sh))) { const n = b.text.replace(/\s+/g, " ").length; capacity[s.name] = { chars: Math.ceil(n * 1.25 + 2), words: Math.ceil(b.text.trim().split(/\s+/).length * 1.5 + 1) }; } // one line on a slip: what the sample shows, with a little room
     if (b.px >= 70 && !b.role.furniture) { const n = b.text.replace(/\s+/g, " ").length, w = b.text.trim().split(/\s+/).length; capacity[s.name] = { chars: Math.max(Math.ceil(n * 1.7), n + 14), words: Math.max(Math.ceil(w * 1.8), w + 3) }; }
     if (s.optional && !b.role.furniture && !isCounterSlot(s.name) && (b.px >= 90 || g.shapes.some((sh) => sh.fill && sh.w > 60 && sh.h > 30 && !(sh.w > 1000 && sh.h > 1200) && inside(b, sh)))) structural.push(s.name);
     sample[s.name] = b.text;
