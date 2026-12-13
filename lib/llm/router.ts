@@ -20,7 +20,11 @@ const KEYS = { openrouter: "key.openrouter", gemini: "key.gemini" } as const;
 
 function parse<T extends z.ZodTypeAny>(schema: T, text: string): { ok: true; data: z.infer<T> } | { ok: false; error: string } {
   let json: unknown;
-  try { json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch (e: any) { return { ok: false, error: `Invalid JSON: ${e.message}` }; }
+  try { json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")); }
+  catch (e: any) { // a model that searched the web may wrap the JSON in prose or citations: take the outermost object
+    const a = text.indexOf("{"), b = text.lastIndexOf("}");
+    try { if (a < 0 || b <= a) throw e; json = JSON.parse(text.slice(a, b + 1)); } catch { return { ok: false, error: `Invalid JSON: ${e.message}` }; }
+  }
   const r = schema.safeParse(json);
   return r.success ? { ok: true, data: r.data } : { ok: false, error: z.prettifyError(r.error).slice(0, 1500) };
 }

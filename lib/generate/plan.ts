@@ -108,8 +108,8 @@ export function userMessage(topic: string, n: number, lang: Lang, spec: StyleSpe
 }
 
 export const ResearchSchema = z.object({
-  facts: z.array(z.object({ claim: z.string(), source: z.string().optional(), date: z.string().optional() })),
-  not_found: z.array(z.string()).optional(),
+  facts: z.array(z.object({ claim: z.string(), source: z.string().nullish().transform((v) => v ?? undefined), date: z.string().nullish().transform((v) => v ?? undefined) })),
+  not_found: z.array(z.string()).nullish().transform((v) => v ?? undefined),
 });
 export type Facts = z.infer<typeof ResearchSchema>;
 
@@ -138,7 +138,8 @@ The carousel will be written in ${LANGUAGES[lang]}; research in English.${attemp
   } catch (e) { console.error("[research] failed:", (e as Error).message); return null; }
 }
 
-export const CheckSchema = z.object({ claims: z.array(z.object({ idx: z.number().int(), claim: z.string(), status: z.enum(["supported", "unsupported", "wrong"]), correction: z.string().optional(), source: z.string().optional() })) });
+const verdict = (v: string): "supported" | "unsupported" | "wrong" => (/wrong|false|incorrect|contradict|inaccurate/i.test(v) ? "wrong" : /^(supported|confirmed|true|correct|verified|accurate)/i.test(v.trim()) ? "supported" : "unsupported"); // anything unclear counts against the claim
+export const CheckSchema = z.object({ claims: z.array(z.object({ idx: z.coerce.number().int().default(0), claim: z.string(), status: z.string().transform(verdict), correction: z.string().nullish().transform((v) => v ?? undefined), source: z.string().nullish().transform((v) => v ?? undefined) })) });
 
 /** An independent check of the FINISHED copy against the live web: every factual claim, and every condition the topic itself sets (a month, a year, a place, a count). */
 export async function factCheck(topic: string, copy: CopyData, facts: Facts | null, carouselId: number, withCaptions = true): Promise<z.infer<typeof CheckSchema>["claims"] | null> {
