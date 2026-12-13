@@ -11,6 +11,7 @@ const Slots = z.record(z.string(), z.string());
 export const SlideSchema = z.object({
   idx: z.number().int(), archetype: z.string(), slots: Slots,
   overrides: z.object({ instagram: Slots.optional(), linkedin: Slots.optional() }).optional(),
+  image: z.object({ brief: z.string() }).nullish().transform((v) => v ?? undefined), // only for a slide that needs a picture from outside
 });
 const Cap = z.object({ text: z.string(), hashtags: z.array(z.string()).default([]) });
 export const CopySchema = z.object({ format: z.string().optional(), slides: z.array(SlideSchema).min(1), captions: z.object({ instagram: Cap, linkedin: Cap }), sources_note: z.string().optional() });

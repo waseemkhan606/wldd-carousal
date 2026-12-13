@@ -78,6 +78,7 @@ export type RenderInput = {
   kitDir: string; manifest: KitManifest; archetypeId: string; slots: Record<string, string>;
   vars: { idx: number | string; total: number | string; handle?: string; brand?: string };
   caps?: Record<string, number>; // per-slot font-size ceilings (consistent type size across a carousel)
+  image?: { dataUrl: string; box: { x: number; y: number; w: number; h: number }; fit: "cover" | "contain" }; // a picture the owner supplied, laid over the artwork and under the text
   polish?: boolean; // generation-time typography (balanced headlines, no orphans); off at ingest so kits are measured against the reference as-is
 };
 
@@ -100,6 +101,16 @@ export function renderSlide(inp: RenderInput): Promise<RenderResult> {
     );
     const problems = diagnosticsToProblems(diag, a.slots.filter((s) => !s.optional).map((s) => s.name));
     renderStats.renders++; renderStats.integrityChecks += Object.keys(diag.slots).length; renderStats.integrityFailures += problems.filter((p) => p.startsWith("TEXT_INTEGRITY")).length;
+    if (inp.image) {
+      await page.evaluate(async (im) => {
+        const root = document.getElementById("root")!, slide = root.firstElementChild as HTMLElement | null; if (!slide) return;
+        const el = document.createElement("img"); el.setAttribute("data-user-image", "1"); el.alt = "";
+        el.style.cssText = `position:absolute;left:${im.box.x}px;top:${im.box.y}px;width:${im.box.w}px;height:${im.box.h}px;object-fit:${im.fit};border-radius:12px`;
+        el.src = im.dataUrl; await el.decode().catch(() => {});
+        const plate = Array.from(slide.children).find((c) => c.tagName === "IMG"); // above the artwork, below every text box
+        if (plate) plate.after(el); else slide.prepend(el);
+      }, inp.image);
+    }
     const png = await page.locator("#root").screenshot({ type: "png" });
     const { w, h } = pngSize(png);
     if (w !== 1080 || h !== 1350) problems.push(`PNG is ${w}x${h}, expected 1080x1350`);

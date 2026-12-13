@@ -3,7 +3,11 @@ import { db } from "./index";
 import { brandDir, getBrand, getLookbook } from "./repo";
 
 export type Lang = "en" | "hi" | "hinglish";
-export type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: { instagram?: Record<string, string>; linkedin?: Record<string, string> } };
+/** A slide that needs a picture from outside (a poster, a person, a product, a screenshot): what to provide, and once provided, the file and where it sits on the slide (px, 1080x1350). */
+export type SlideImage = { brief: string; file?: string; box?: { x: number; y: number; w: number; h: number }; fit?: "cover" | "contain" };
+export type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: { instagram?: Record<string, string>; linkedin?: Record<string, string> }; image?: SlideImage };
+/** The slides that still wait for their picture. */
+export const imagesPending = (copy: { slides: SlideCopy[] } | null | undefined): number[] => (copy?.slides ?? []).filter((s) => s.image && !s.image.file).map((s) => s.idx);
 export type Captions = { instagram: { text: string; hashtags: string[] }; linkedin: { text: string; hashtags: string[] } };
 export type CopyData = { slides: SlideCopy[]; captions: Captions; sources_note?: string; format?: string; cover?: { considered: number; picked: number; angle?: string; reason: string } };
 export type Flags = Record<string, string[]>; // slide idx -> human-readable issues the user can fix inline

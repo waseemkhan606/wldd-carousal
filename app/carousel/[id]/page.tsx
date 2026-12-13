@@ -9,7 +9,8 @@ import { Badge, Modal, ProgressPanel, Skeleton, Tabs, btnAccent, btnDanger, btnG
 import { api, inr, stream, usd } from "@/lib/client";
 
 type Platform = "instagram" | "linkedin";
-type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: Partial<Record<Platform, Record<string, string>>> };
+type SlideImage = { brief: string; file?: string; box?: { x: number; y: number; w: number; h: number }; fit?: "cover" | "contain" };
+type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: Partial<Record<Platform, Record<string, string>>>; image?: SlideImage };
 type Detail = {
   carousel: { id: number; brand_id: number; topic: string; language: string; status: string; flags: Record<string, string[]>; copy: { format?: string; slides: SlideCopy[]; captions: Record<Platform, { text: string; hashtags: string[] }>; sources_note?: string; cover?: { considered: number; picked: number; angle?: string; reason: string } } };
   slides: { id: number; idx: number; version: number }[];
@@ -37,6 +38,8 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
   const [archetype, setArchetype] = useState("");
   const [regen, setRegen] = useState(false);
   const router = useRouter();
+  const [uploading, setUploading] = useState<number | null>(null);
+  const [boxDraft, setBoxDraft] = useState<{ x: string; y: string; w: string; h: string; fit: "cover" | "contain" } | null>(null);
   const [fixText, setFixText] = useState("");
   const [fixScope, setFixScope] = useState<"all" | "this">("all");
   const [fixing, setFixing] = useState(false);
@@ -83,6 +86,25 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
     catch (e: any) { toast(`Regeneration failed: ${e.message}`, "err"); }
     setRegen(false);
   }
+  async function uploadImage(slideIdx: number, file: File | undefined) {
+    if (!file) return; setUploading(slideIdx);
+    try {
+      const fd = new FormData(); fd.append("file", file);
+      const res = await fetch(`/api/carousels/${id}/slides/${slideIdx}/image`, { method: "POST", body: fd, credentials: "same-origin" });
+      const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || `Upload failed (${res.status})`);
+      setIdx(slideIdx); setBoxDraft(null); toast("Picture added and the slide re-rendered."); await Promise.all([load(), loadChecklist()]);
+    } catch (e: any) { toast(`Could not add the picture: ${e.message}`, "err"); }
+    setUploading(null);
+  }
+  async function removeImage(slideIdx: number) {
+    try { await api(`/api/carousels/${id}/slides/${slideIdx}/image`, { method: "DELETE" }); setBoxDraft(null); toast("Picture removed. The slide is waiting for one again."); await Promise.all([load(), loadChecklist()]); }
+    catch (e: any) { toast(`Could not remove it: ${e.message}`, "err"); }
+  }
+  async function placeImage() {
+    if (!boxDraft) return;
+    try { await api(`/api/carousels/${id}/slides/${idx}/image`, { method: "PATCH", json: { box: { x: Number(boxDraft.x), y: Number(boxDraft.y), w: Number(boxDraft.w), h: Number(boxDraft.h) }, fit: boxDraft.fit } }); setBoxDraft(null); toast("Picture moved."); await load(); }
+    catch (e: any) { toast(e.message, "err"); }
+  }
   async function applyFix(undo = false) {
     setFixing(true); setFixErr(""); fixProg.reset();
     try {
@@ -103,6 +125,7 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
   if (!d) return <Shell wide><div className="grid gap-5 lg:grid-cols-[6rem_minmax(0,30rem)_1fr]"><Skeleton className="h-96" /><Skeleton className="aspect-[4/5]" /><Skeleton className="h-[34rem]" /></div></Shell>;
   const c = d.carousel, png = (i: number, v: number) => `/api/carousels/${id}/png/${platform}/${i}?v=${v}`, cap = c.copy.captions[platform], fails = cl?.summary.fail ?? 0;
   const format = c.copy.format ? c.copy.format.replace(/-/g, " ") : "";
+  const needPics = c.copy.slides.filter((x) => x.image && !x.image.file).map((x) => x.idx), picSlides = c.copy.slides.filter((x) => x.image);
 
   return (
     <Shell wide>
@@ -111,6 +134,7 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
         <h1 className="min-w-0 max-w-3xl truncate text-xl font-semibold" title={c.topic}>{c.topic}</h1>
         <Badge>{c.language === "hi" ? "हिंदी" : c.language === "hinglish" ? "Hinglish" : "English"}</Badge>
         {format && <Badge tone="indigo"><Layers size={11} />{format}</Badge>}
+        {needPics.length > 0 && <Badge tone="amber">needs images</Badge>}
         {cl && <Badge tone={fails ? "red" : cl.summary.pending ? "amber" : "green"}>{fails ? `${fails} to fix` : cl.summary.pending ? `${cl.summary.pending} to decide` : "all guidelines followed"}</Badge>}
         <div className="ml-auto flex items-center gap-2">
           <button className={btnDanger} onClick={() => setDelOpen(true)} aria-label="Delete this carousel" title="Delete this carousel"><Trash2 size={15} /><span className="hidden sm:inline">Delete</span></button>
@@ -118,8 +142,8 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
             {(["instagram", "linkedin"] as Platform[]).map((p) => <button key={p} role="tab" aria-selected={platform === p} onClick={() => setPlatform(p)} className={`px-3.5 py-1.5 text-sm font-medium transition ${platform === p ? "bg-neutral-900 text-white" : "hover:bg-neutral-50"}`}>{p === "instagram" ? "Instagram" : "LinkedIn"}</button>)}
           </div>
           <details className="relative">
-            <summary className={`${btnPrimary} cursor-pointer list-none`}><Download size={15} />Download</summary>
-            <div className="pop card absolute right-0 z-30 mt-2 w-52 p-1.5 shadow-xl">{DL.map(([k, label]) => <a key={k} href={`/api/export/${id}?kind=${k}`} className="block rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">{label}</a>)}</div>
+            <summary className={`${btnPrimary} cursor-pointer list-none`} title={needPics.length ? "Add the pictures first" : undefined}><Download size={15} />Download</summary>
+            <div className="pop card absolute right-0 z-30 mt-2 w-52 p-1.5 shadow-xl">{needPics.length > 0 && <p className="px-3 py-2 text-xs text-amber-800">Slides with pictures to add are not downloadable yet: {needPics.join(", ")}. Captions and the cost report are.</p>}{DL.filter(([k]) => !needPics.length || ["captions", "cost"].includes(k)).map(([k, label]) => <a key={k} href={`/api/export/${id}?kind=${k}`} className="block rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">{label}</a>)}</div>
           </details>
         </div>
       </div>
@@ -143,6 +167,34 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
             <button aria-label="Next slide" onClick={() => go(idx + 1)} disabled={idx >= n} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow-md ring-1 ring-black/5 transition hover:bg-white disabled:opacity-0"><ChevronRight size={18} /></button>
           </div>
           <p className="mt-2.5 text-center text-xs text-neutral-500">Slide {idx} of {n} · {slide?.archetype} · v{row?.version}{idx === 1 && c.copy.cover ? ` · cover picked from ${c.copy.cover.considered} candidates${c.copy.cover.angle ? ` (${c.copy.cover.angle})` : ""}` : ""} · use ← → to move</p>
+          {picSlides.length > 0 && (
+            <div className={`card mt-4 p-4 ${needPics.length ? "border-amber-300" : ""}`} data-testid="carousel-images">
+              <h2 className="text-sm font-semibold">Pictures for this carousel</h2>
+              <p className="mt-0.5 text-xs text-neutral-500">{needPics.length ? `Not ready yet: ${needPics.length} slide${needPics.length > 1 ? "s" : ""} need${needPics.length > 1 ? "" : "s"} a picture from you. Add them and the carousel becomes ready.` : "All pictures are in. You can replace, move or remove any of them."}</p>
+              <ul className="mt-3 space-y-2">
+                {picSlides.map((x) => (
+                  <li key={x.idx} className="flex flex-wrap items-center gap-2 rounded-lg border border-neutral-200 p-2 text-sm">
+                    <button className="rounded bg-neutral-900 px-2 py-0.5 text-xs font-medium text-white" onClick={() => { setIdx(x.idx); setBoxDraft(null); }}>Slide {x.idx}</button>
+                    <span className="min-w-0 flex-1 text-xs text-neutral-700">{x.image!.brief}</span>
+                    {x.image!.file ? <Badge tone="green">added</Badge> : <Badge tone="amber">needed</Badge>}
+                    <label className={`${btnGhost} cursor-pointer text-xs`}>{uploading === x.idx ? "Uploading…" : x.image!.file ? "Replace" : "Upload picture"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading !== null} onChange={(e) => { uploadImage(x.idx, e.target.files?.[0]); e.target.value = ""; }} /></label>
+                    {x.image!.file && <button className={`${btnGhost} text-xs`} onClick={() => removeImage(x.idx)}>Remove</button>}
+                  </li>
+                ))}
+              </ul>
+              {slide?.image?.file && slide.image.box && (() => { const b = boxDraft ?? { x: String(slide.image!.box!.x), y: String(slide.image!.box!.y), w: String(slide.image!.box!.w), h: String(slide.image!.box!.h), fit: slide.image!.fit ?? "cover" }; const set = (k: "x" | "y" | "w" | "h", v: string) => setBoxDraft({ ...b, [k]: v }); return (
+                <div className="mt-3 border-t border-neutral-100 pt-3 text-xs">
+                  <p className="font-medium">Slide {idx}: position and size (pixels on the 1080 × 1350 slide)</p>
+                  <div className="mt-2 grid grid-cols-4 gap-2">
+                    {([["x", "Left"], ["y", "Top"], ["w", "Width"], ["h", "Height"]] as const).map(([k, label]) => <label key={k} className="flex flex-col gap-0.5">{label}<input className={input} type="number" value={b[k]} onChange={(e) => set(k, e.target.value)} /></label>)}
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <select className={`${input} w-auto`} value={b.fit} onChange={(e) => setBoxDraft({ ...b, fit: e.target.value as "cover" | "contain" })} aria-label="How the picture fills its box"><option value="cover">Fill the box (crop edges)</option><option value="contain">Show the whole picture</option></select>
+                    <button className={btnPrimary} disabled={!boxDraft} onClick={placeImage}>Apply</button>
+                  </div>
+                </div>); })()}
+            </div>
+          )}
           <div className="card mt-4 p-4" data-testid="carousel-fix">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Wand2 size={15} />Fix this carousel with instructions</h2>
             <p className="mt-0.5 text-xs text-neutral-500">Say what is wrong or what to change. Only that changes; the changed text is fact-checked against the web, and you can undo it. Costs about ₹3 to ₹10.</p>

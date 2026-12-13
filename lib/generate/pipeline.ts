@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { getBrand, listLookbooks } from "../db/repo";
-import { createCarousel, getCarousel, saveCopy, setStatus, upsertSlide, listSlides, carouselDir, setRenderInfo, getRenderInfo, type CopyData, type Flags, type Lang, type SlideCopy, type RenderInfo } from "../db/carousels";
+import { imagesPending, createCarousel, getCarousel, saveCopy, setStatus, upsertSlide, listSlides, carouselDir, setRenderInfo, getRenderInfo, type CopyData, type Flags, type Lang, type SlideCopy, type RenderInfo } from "../db/carousels";
 import { loadCtx, loadCtxForCarousel, type Ctx } from "./ctx";
 import { researchTopic, factCheck, factsText, type Facts, generateCopy, buildSystem, requirementsText, slideSchemaText, RepairSchema, SlideSchema } from "./plan";
 import { applyPlan, fixCounters, singleOf } from "./plan";
@@ -16,10 +16,13 @@ import { improveCover } from "./cover";
 import { reviewCompliance, evaluateChecklist } from "./checklist";
 import { ensureGuidelines } from "../ingest/guidelines";
 import { llmCall } from "../llm/router";
+import { loadImage, defaultBox, mergeImage } from "./images";
 
 export type Progress = (stage: string, detail?: string) => void;
 /** The researched facts of each carousel made in this process, so a repair rewrite stays inside them. */
 const factsFor = new Map<number, Facts | null>();
+/** A carousel is ready only when nothing is flagged AND every slide that needs a picture from outside has one. */
+export const statusFor = (copy: CopyData, flags: Flags) => (imagesPending(copy).length ? "needs_images" : Object.keys(flags).length ? "needs_review" : "ready");
 const pad = (i: number) => String(i).padStart(2, "0");
 
 /** Text integrity / font failures are never user-fixable flags: they mean the render can't be trusted. */
@@ -38,10 +41,18 @@ async function renderPair(ctx: Ctx, dir: string, s: SlideCopy, total: number, ca
   const png: Partial<Record<PlatformId, Buffer>> = {}, info: Partial<Record<PlatformId, RenderInfo>> = {};
   const kinds = Object.fromEntries((ctx.manifest.archetypes.find((a) => a.id === s.archetype)?.slots ?? []).map((x) => [x.name, x.kind]));
   const issues: Issue[] = [];
+  let image: Parameters<typeof renderSlide>[0]["image"];
+  if (s.image?.file) { // the owner's picture: laid out once (largest free area by default), then the same on both platforms
+    const li = await loadImage(dir, s.image);
+    if (li) {
+      if (!s.image.box) { const probe = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, "instagram"), polish: true, caps, vars: { idx: s.idx, total, handle: handleFor(ctx, "instagram"), brand: ctx.spec.brand.name } }); s.image.box = defaultBox(probe.diag, ctx.manifest.margins, li.w / li.h); }
+      image = { dataUrl: li.dataUrl, box: s.image.box, fit: s.image.fit ?? "cover" };
+    } else issues.push({ idx: s.idx, platform: "both", msg: "the picture file for this slide is missing: upload it again" });
+  }
   const inputs = (p: PlatformId) => JSON.stringify([slotsFor(s, p), handleFor(ctx, p)]);
   for (const p of PLATFORM_IDS) {
     if (p === "linkedin" && inputs("linkedin") === inputs("instagram")) { png.linkedin = png.instagram; info.linkedin = info.instagram; continue; }
-    const r = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, p), polish: true, caps, vars: { idx: s.idx, total, handle: handleFor(ctx, p), brand: ctx.spec.brand.name } });
+    const r = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, p), polish: true, caps, image, vars: { idx: s.idx, total, handle: handleFor(ctx, p), brand: ctx.spec.brand.name } });
     png[p] = r.png;
     info[p] = { slots: Object.fromEntries(Object.entries(r.diag.slots).map(([n, x]) => [n, { kind: kinds[n] ?? "", ff: x.ff ?? "", color: x.color ?? "", size: x.size, bg: x.bg ?? "", bd: x.bd ?? "" }])), furniture: r.diag.furniture, furnitureMisplaced: r.diag.furnitureMisplaced, collisions: r.diag.collisions, rootBg: r.diag.rootBg ?? "" };
     for (const prob of r.problems) {
@@ -126,7 +137,7 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
       try {
         const { data: fix } = await repairCall(ctx, id, copy, issues, language, n, topic);
         const changed = new Set<number>();
-        for (const s of fix.slides) { const k = copy.slides.findIndex((x) => x.idx === s.idx); if (k >= 0) { copy.slides[k] = s; changed.add(s.idx); } else if (issues.some((i) => /expected \d+ slides/.test(i.msg))) { copy.slides = fix.slides.sort((a, b) => a.idx - b.idx); fix.slides.forEach((x) => changed.add(x.idx)); break; } }
+        for (const s of fix.slides) { const k = copy.slides.findIndex((x) => x.idx === s.idx); if (k >= 0) { copy.slides[k] = mergeImage(copy.slides[k], s); changed.add(s.idx); } else if (issues.some((i) => /expected \d+ slides/.test(i.msg))) { copy.slides = fix.slides.sort((a, b) => a.idx - b.idx); fix.slides.forEach((x) => changed.add(x.idx)); break; } }
         if (fix.sources_note?.trim()) copy.sources_note = fix.sources_note.trim();
         if (fix.captions?.instagram) copy.captions.instagram = fix.captions.instagram;
         if (fix.captions?.linkedin) copy.captions.linkedin = fix.captions.linkedin;
@@ -143,7 +154,7 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
       if (cv) {
         copy.cover = { considered: cv.considered, picked: cv.picked, angle: cv.angle, reason: cv.reason };
         if (cv.chosen !== copy.slides[0]) {
-          copy.slides[0] = cv.chosen;
+          copy.slides[0] = mergeImage(copy.slides[0], cv.chosen);
           issues = issues.filter((i) => i.idx !== 1);
           issues.push(...validateSlide(cv.chosen, ctx.spec, ctx.manifest, language, n, copy.slides), ...(await renderIssues([cv.chosen])));
         }
@@ -185,7 +196,7 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
           const { data: fix } = await repairCall(ctx, id, copy, sIssues, language, n, topic);
           const changed = new Set<number>(), keep = copy.slides.map((x) => JSON.stringify(x));
           let capsChanged = false; if (sIssues.some((i) => i.idx === 0)) { if (fix.captions?.instagram) { copy.captions.instagram = fix.captions.instagram; capsChanged = true; } if (fix.captions?.linkedin) { copy.captions.linkedin = fix.captions.linkedin; capsChanged = true; } if (fix.sources_note?.trim()) { copy.sources_note = fix.sources_note.trim(); capsChanged = true; } }
-          for (const s2 of fix.slides) { const k = copy.slides.findIndex((x) => x.idx === s2.idx); if (k >= 0 && sIssues.some((i) => i.idx === s2.idx) && !validateSlide(s2, ctx.spec, ctx.manifest, language, n, copy.slides).length) { copy.slides[k] = s2; changed.add(s2.idx); } }
+          for (const s2 of fix.slides) { const k = copy.slides.findIndex((x) => x.idx === s2.idx); if (k >= 0 && sIssues.some((i) => i.idx === s2.idx) && !validateSlide(s2, ctx.spec, ctx.manifest, language, n, copy.slides).length) { copy.slides[k] = mergeImage(copy.slides[k], s2); changed.add(s2.idx); } }
           if (capsChanged && !changed.size) { saveCopy(id, copy, flags); await exportAll(id); await reviewCompliance(id); }
           if (changed.size) {
             const rr = await renderIssues(copy.slides.filter((x) => changed.has(x.idx)));
@@ -212,7 +223,7 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
       try {
         const { data: fix } = await repairCall(ctx, id, copy, factIssues.map((i) => ({ ...i, msg: `${i.msg}. Rewrite the sentence using only confirmed facts; if it cannot be confirmed, remove the claim and say something true and general instead.` })), language, n, topic);
         const changed = new Set<number>();
-        for (const s2 of fix.slides) { const k = copy.slides.findIndex((x) => x.idx === s2.idx); if (k >= 0 && factIssues.some((i) => i.idx === s2.idx) && !validateSlide(s2, ctx.spec, ctx.manifest, language, n, copy.slides).length) { copy.slides[k] = s2; changed.add(s2.idx); } }
+        for (const s2 of fix.slides) { const k = copy.slides.findIndex((x) => x.idx === s2.idx); if (k >= 0 && factIssues.some((i) => i.idx === s2.idx) && !validateSlide(s2, ctx.spec, ctx.manifest, language, n, copy.slides).length) { copy.slides[k] = mergeImage(copy.slides[k], s2); changed.add(s2.idx); } }
         if (fix.captions?.instagram && factIssues.some((i) => i.idx === 0)) copy.captions.instagram = fix.captions.instagram;
         if (fix.captions?.linkedin && factIssues.some((i) => i.idx === 0)) copy.captions.linkedin = fix.captions.linkedin;
         if (fix.sources_note?.trim()) copy.sources_note = fix.sources_note.trim();
@@ -227,8 +238,8 @@ export async function generateCarousel(opts: { brandId: number; topic: string; n
     // final flags reflect the FINAL copy (the self-correction pass may have fixed or changed slides after the first check)
     const finalFlags = flagsFrom([...factIssues, ...validateCopy(copy, ctx.spec, ctx.manifest, language, n), ...issues.filter((i) => /layout:|does not fit/.test(i.msg) && !validateCopy(copy, ctx.spec, ctx.manifest, language, n).some((v) => v.idx === i.idx && v.msg === i.msg))]);
     saveCopy(id, copy, finalFlags);
-    setStatus(id, Object.keys(finalFlags).length ? "needs_review" : "ready");
-    progress("done", Object.keys(finalFlags).length ? `${Object.keys(finalFlags).length} slide(s) flagged for review` : "Ready");
+    setStatus(id, statusFor(copy, finalFlags));
+    progress("done", imagesPending(copy).length ? `Waiting for ${imagesPending(copy).length} image(s) before it is ready` : Object.keys(finalFlags).length ? `${Object.keys(finalFlags).length} slide(s) flagged for review` : "Ready");
     return { carouselId: id, repairs, flags: finalFlags };
   } catch (e) {
     setStatus(id, "failed");
@@ -274,6 +285,33 @@ export async function editSlideText(carouselId: number, idx: number, edit: { pla
   return rerenderSlide(carouselId, ctx, carousel.language, copy, s);
 }
 
+/** Give a slide its picture, move/resize it, or take it away. Re-rendered in code (no model call) and the carousel's status follows: ready only when no slide waits for a picture. */
+export async function setSlideImage(carouselId: number, idx: number, op: { bytes: Buffer } | { box?: { x: number; y: number; w: number; h: number }; fit?: "cover" | "contain" } | { remove: true }) {
+  const { carousel, ctx } = loadCtxForCarousel(carouselId);
+  const copy = carousel.copy!, k = copy.slides.findIndex((s) => s.idx === idx);
+  if (k < 0) throw new Error("Slide not found");
+  const dir = carouselDir(ctx.brand.slug, carouselId), s: SlideCopy = JSON.parse(JSON.stringify(copy.slides[k])), oldFile = s.image?.file;
+  if ("bytes" in op) {
+    const { storeImage } = await import("./images"), st = await storeImage(dir, idx, op.bytes);
+    s.image = { brief: s.image?.brief ?? "Picture added by you", file: st.file, fit: s.image?.fit };
+  } else if ("remove" in op) {
+    if (!s.image) throw new Error("This slide has no picture.");
+    s.image = { brief: s.image.brief };
+  } else {
+    if (!s.image?.file) throw new Error("Upload a picture first.");
+    const b = op.box;
+    if (b) {
+      const ok = [b.x, b.y, b.w, b.h].every((v) => Number.isFinite(v)) && b.w >= 80 && b.h >= 80 && b.x >= 0 && b.y >= 0 && b.x + b.w <= 1080 && b.y + b.h <= 1350;
+      if (!ok) throw new Error("The picture has to stay inside the slide (at least 80 px wide and tall).");
+      s.image.box = { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) };
+    }
+    if (op.fit && ["cover", "contain"].includes(op.fit)) s.image.fit = op.fit;
+  }
+  copy.slides[k] = s;
+  try { const r = await rerenderSlide(carouselId, ctx, carousel.language, copy, s); if (oldFile && oldFile !== s.image?.file) { const { removeImageFile } = await import("./images"); await removeImageFile(dir, oldFile); } return r; }
+  catch (e) { if ("bytes" in op && s.image?.file) { const { removeImageFile } = await import("./images"); await removeImageFile(dir, s.image.file); } throw e; }
+}
+
 /** Font-size ceilings for one slide so an edited or regenerated slide keeps the carousel's type sizes. */
 function capsFromStored(ctx: Ctx, carouselId: number, copy: CopyData, idx: number): Record<string, number> | undefined {
   const stored = getRenderInfo(carouselId), sizes = new Map<number, Record<string, { kind: string; size: number }>>();
@@ -286,7 +324,7 @@ async function rerenderSlide(carouselId: number, ctx: Ctx, lang: Lang, copy: Cop
   const flags = { ...(getCarousel(carouselId)!.flags) };
   if (issues.length) flags[String(s.idx)] = flagsFrom(issues)[String(s.idx)]; else delete flags[String(s.idx)];
   saveCopy(carouselId, copy, flags);
-  setStatus(carouselId, Object.keys(flags).length ? "needs_review" : "ready");
+  setStatus(carouselId, statusFor(copy, flags));
   await exportAll(carouselId);
   return { issues, flags };
 }
@@ -310,7 +348,7 @@ export async function regenerateSlide(carouselId: number, idx: number, opts: { i
     `Instruction: ${opts.instruction?.trim() || "Write a fresh take on the same point."}`,
   ].join("\n");
   const { data } = await llmCall({ stage: "carousel.regen", tier: "text_strong", system, user, schema: SlideSchema, carouselId, maxOutTokens: 2500, thinking: 1200 });
-  const s: SlideCopy = { ...data, idx, archetype };
+  const s: SlideCopy = mergeImage(cur, { ...data, idx, archetype });
   copy.slides[k] = s;
   return rerenderSlide(carouselId, ctx, carousel.language, copy, s);
 }
@@ -331,7 +369,7 @@ export async function rerenderCarousel(carouselId: number): Promise<{ flags: Fla
     if (issues.length) flags[String(s.idx)] = flagsFrom(issues)[String(s.idx)];
   }
   saveCopy(carouselId, copy, flags);
-  setStatus(carouselId, Object.keys(flags).length ? "needs_review" : "ready");
+  setStatus(carouselId, statusFor(copy, flags));
   await exportAll(carouselId);
   return { flags };
 }
@@ -402,7 +440,7 @@ export async function editCarousel(carouselId: number, opts: { instruction: stri
           const k = next.slides.findIndex((x) => x.idx === s.idx);
           if (k < 0 || (only && !only.has(s.idx))) continue; // never touch a slide outside the scope
           if (!ctx.manifest.archetypes.some((a) => a.id === s.archetype)) { problems.push(`slide ${s.idx}: unknown archetype "${s.archetype}"`); continue; }
-          next.slides[k] = s;
+          next.slides[k] = mergeImage(next.slides[k], s);
         }
         if (data.captions?.instagram) next.captions.instagram = data.captions.instagram;
         if (data.captions?.linkedin) next.captions.linkedin = data.captions.linkedin;
@@ -452,7 +490,7 @@ export async function editCarousel(carouselId: number, opts: { instruction: stri
     record.slides = d.slides;
     const stack = [...(await readEdits(ctx, carouselId)), record].slice(-10);
     await fs.writeFile(editFile(ctx, carouselId), JSON.stringify(stack));
-    if (unconfirmed.length) { const cur = getCarousel(carouselId)!, flags = { ...cur.flags }; const at = String(d.slides[0] ?? 1); flags[at] = [...(flags[at] ?? []), ...unconfirmed.map((u) => `FACT: ${u}`)]; saveCopy(carouselId, cur.copy!, flags); setStatus(carouselId, "needs_review"); }
+    if (unconfirmed.length) { const cur = getCarousel(carouselId)!, flags = { ...cur.flags }; const at = String(d.slides[0] ?? 1); flags[at] = [...(flags[at] ?? []), ...unconfirmed.map((u) => `FACT: ${u}`)]; saveCopy(carouselId, cur.copy!, flags); setStatus(carouselId, statusFor(cur.copy!, flags)); }
     progress("done", "Done");
     return { summary: first.summary, changed: d.slides, unconfirmed };
   } finally { editing.delete(carouselId); }
@@ -469,7 +507,7 @@ export async function undoCarouselEdit(carouselId: number, progress: Progress = 
     const cur = carousel.copy; saveCopy(carouselId, last.before.copy, last.before.flags);
     const d = diffCopy(cur, last.before.copy);
     for (const idx of d.slides) { const s = last.before.copy.slides.find((x) => x.idx === idx)!; await rerenderSlide(carouselId, ctx, carousel.language, last.before.copy, s); }
-    saveCopy(carouselId, last.before.copy, last.before.flags); setStatus(carouselId, Object.keys(last.before.flags).length ? "needs_review" : "ready");
+    saveCopy(carouselId, last.before.copy, last.before.flags); setStatus(carouselId, statusFor(last.before.copy, last.before.flags));
     await exportAll(carouselId);
     if (stack.length) await fs.writeFile(editFile(ctx, carouselId), JSON.stringify(stack)); else await fs.rm(editFile(ctx, carouselId), { force: true });
     progress("done", "Done");
