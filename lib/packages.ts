@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { db } from "./db";
 import { StyleSpec } from "./ingest/spec";
+import { deleteBrand } from "./db/repo";
 
 export const PACKAGES_DIR = process.env.BRANDS_DIR ? path.resolve(process.env.BRANDS_DIR) : path.resolve(process.cwd(), "brands");
 export const isAdminMode = () => process.env.ADMIN_MODE === "1";
@@ -68,7 +69,25 @@ export function syncPackages(): { synced: string[]; skipped: { slug: string; pro
     })();
     synced.push(p.slug);
   }
+  retireBrands(synced);
   return { synced, skipped };
+}
+
+/**
+ * brands/retired.json lists brand slugs to remove from the app (their carousels and files go with them). It is how a brand that is not
+ * (or no longer) a package gets taken off the live site through git. A slug that has a package folder is never removed.
+ */
+export function retireBrands(keep: string[]): string[] {
+  const list = readJson(path.join(PACKAGES_DIR, "retired.json"));
+  if (!Array.isArray(list)) return [];
+  const gone: string[] = [];
+  for (const slug of list.map(String)) {
+    if (keep.includes(slug) || fs.existsSync(path.join(PACKAGES_DIR, slug, "brand.json"))) continue;
+    const b = db().prepare("SELECT id FROM brands WHERE slug=?").get(slug) as { id: number } | undefined;
+    if (!b) continue;
+    deleteBrand(b.id); gone.push(slug); console.log(`[boot] retired brand "${slug}" (listed in brands/retired.json)`);
+  }
+  return gone;
 }
 
 /** When the admin edits a managed look book's spec in the app, the package file is the source of truth: write it through. */

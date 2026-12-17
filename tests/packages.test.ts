@@ -50,3 +50,16 @@ describe("brand packages", () => {
     expect(P.managedGuard(id)).toMatch(/brand package/);
   });
 });
+
+describe("retiring a brand through git", () => {
+  it("removes a listed brand with its carousels, but never one that has a package", async () => {
+    const P = await import("../lib/packages"), repo = await import("../lib/db/repo"), car = await import("../lib/db/carousels"), { db } = await import("../lib/db");
+    const b = repo.createBrand("Retire Me"); db().prepare("INSERT INTO lookbooks(brand_id,version,is_active,source_path,status) VALUES(?,?,1,'/x.pdf','ready')").run(b.id, 1);
+    const lb = (db().prepare("SELECT id FROM lookbooks WHERE brand_id=?").get(b.id) as any).id; car.createCarousel(b.id, lb, "t", 3, "hinglish");
+    fs.writeFileSync(path.join(process.env.BRANDS_DIR!, "retired.json"), JSON.stringify(["retire-me", "good"]));
+    P.syncPackages();
+    expect(db().prepare("SELECT 1 FROM brands WHERE slug='retire-me'").get()).toBeUndefined();
+    expect(db().prepare("SELECT 1 FROM carousels WHERE brand_id=?").get(b.id)).toBeUndefined();
+    expect(db().prepare("SELECT 1 FROM brands WHERE slug='good'").get()).toBeDefined();
+  });
+});
