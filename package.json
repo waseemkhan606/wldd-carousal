@@ -9,7 +9,7 @@
     "test": "vitest run",
     "e2e": "tsx scripts/e2e.ts",
     "brand": "tsx scripts/brand.ts",
-    "admin": "ADMIN_MODE=1 next dev -p 3100"
+    "admin": "ADMIN_MODE=1 next dev -H 127.0.0.1 -p 3100"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

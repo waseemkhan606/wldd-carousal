@@ -19,7 +19,7 @@ export function middleware(req: NextRequest) {
   if (process.env.ADMIN_MODE !== "1" && adminOnly(pathname, req.method)) {
     return pathname.startsWith("/api/") ? NextResponse.json({ error: "This is admin-only. Brands are ingested and templates edited by the admin, not on this site." }, { status: 403 }) : NextResponse.redirect(new URL("/", req.url));
   }
-  if (validSession(req.cookies.get(COOKIE)?.value)) return NextResponse.next();
+  if (process.env.ADMIN_MODE === "1" || validSession(req.cookies.get(COOKIE)?.value)) return NextResponse.next(); // admin mode runs on the admin's own machine only (bound to 127.0.0.1): no login needed
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
