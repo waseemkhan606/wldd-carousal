@@ -17,7 +17,7 @@ export type Progress = { stage: string; detail?: string };
 
 /** POST and read a server-sent-event stream: progress events, then one result (or error) event. */
 export async function stream<T = any>(url: string, body: unknown, onProgress: (p: Progress) => void): Promise<T> {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const r = body instanceof FormData ? await fetch(url, { method: "POST", body }) : await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
   if (r.status === 401) { window.location.href = "/login"; throw new Error("Signed out"); }
   if (!r.ok || !r.body) { const j = await r.json().catch(() => ({})); throw new Error(j.error ?? `Request failed (${r.status})`); }
   const reader = r.body.getReader(), dec = new TextDecoder();

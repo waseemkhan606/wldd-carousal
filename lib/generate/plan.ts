@@ -89,8 +89,9 @@ export function positionalBackgrounds(spec: StyleSpec): { from: number; to: numb
 
 /** Requirements derived from machine-form rules, stated in plain words in the (variable) request. */
 export function requirementsText(spec: StyleSpec, n: number, manifest?: KitManifest, single?: Single | null): string {
-  if (single) return singleRequirements(single, manifest, wordCap(spec));
-  const out: string[] = [];
+  const brief = spec.brief?.trim() ? `Brand brief from the admin (what this brand posts, its topics, language and tone; follow it): ${spec.brief.trim()}\n` : "";
+  if (single) return brief + singleRequirements(single, manifest, wordCap(spec));
+  const out: string[] = brief ? [brief.trim()] : [];
   if (manifest) { const seq = planSequence(spec, manifest, n); if (seq.every(Boolean)) out.push(`Use exactly this archetype for each slide: ${seq.map((a, i) => `${i + 1}=${a}`).join(", ")}.`); else if (seq.some(Boolean)) out.push(`Fixed archetypes: ${seq.map((a, i) => (a ? `slide ${i + 1}=${a}` : null)).filter(Boolean).join(", ")}; choose the others.`); }
   for (const pb of positionalBackgrounds(spec)) out.push(`Slide order from the look book: ${pb.statement}. ${pb.from === pb.to ? `Slide ${pb.from}` : `Slides ${pb.from} to ${pb.to}`} must use a template on ${pb.name}.`);
   for (const r of [...spec.sequencing, ...spec.rules.filter((x) => x.enabled)]) {

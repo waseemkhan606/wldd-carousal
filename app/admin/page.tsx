@@ -14,8 +14,8 @@ export default function Admin() {
   useEffect(() => { api<any>("/api/admin/packages").then(setData).catch((e) => setErr(e.message)); }, []);
   return (
     <Shell>
-      <h1 className="text-2xl font-semibold">Admin: brand packages</h1>
-      <p className="mt-0.5 text-sm text-neutral-500">Each brand is its own package in <code>brands/</code>, with its own templates and rules. Opens without a login because it only runs on your machine. Ingest and rebuild with the CLI, fix templates here, then commit and push.</p>
+      <div className="flex items-center gap-3"><h1 className="text-2xl font-semibold">Admin: brand packages</h1><Link href="/admin/new" className="ml-auto rounded-lg bg-neutral-900 px-3.5 py-2 text-sm font-medium text-white">New brand</Link></div>
+      <p className="mt-0.5 text-sm text-neutral-500">Each brand is its own package in <code>brands/</code>, with its own templates and rules. Opens without a login because it only runs on your machine. Add a brand with "New brand" (look book + brief, then choose templates), fix templates here, then commit and push.</p>
       {err && <p role="alert" className="mt-4 text-sm text-rose-700">{err}</p>}
       {!data && !err && <Skeleton className="mt-6 h-40" />}
       {data && (

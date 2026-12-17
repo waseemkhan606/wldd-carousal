@@ -55,6 +55,7 @@ export const StyleSpec = z.object({
     id: z.string(), kind: z.string(), page: z.number().int(), box: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).describe("fractions of the page, 0..1"),
   })).default([]),
   confidence: z.object({ overall: z.number().min(0).max(1), low_confidence_fields: z.array(z.string()).default([]) }),
+  brief: z.string().optional(), // what the admin said this brand will post (post and carousel kinds, topics, tone): steers which templates exist and how the copy is written
   // everything the look book states, parsed from its document anatomy (see anatomy.ts / guidelines.ts)
   guidelines: z.array(Guideline).default([]),
   formats: z.array(Format).default([]),

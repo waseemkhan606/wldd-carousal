@@ -18,7 +18,7 @@ export type Progress = (stage: string, detail?: string) => void;
 export type IngestResult = { spec: StyleSpec; warnings: string[]; costUsd: number; kit?: KitReport };
 
 /** Look book PDF -> spec.json + fonts + assets. Runs once per look book version. */
-export async function ingestLookbook(lookbookId: number, progress: Progress = () => {}, opts: { force?: boolean } = {}): Promise<IngestResult> {
+export async function ingestLookbook(lookbookId: number, progress: Progress = () => {}, opts: { force?: boolean; stopAfterSpec?: boolean; brief?: string } = {}): Promise<IngestResult> {
   const lb = getLookbook(lookbookId);
   if (!lb) throw new Error("Look book not found");
   const brand = getBrand(lb.brand_id)!;
@@ -30,6 +30,7 @@ export async function ingestLookbook(lookbookId: number, progress: Progress = ()
     if (lb.spec_json && !opts.force) {
       progress("spec", "Reusing stored style spec (no vision call)");
       const spec = StyleSpec.parse(JSON.parse(lb.spec_json));
+      if (opts.stopAfterSpec) { db().prepare("UPDATE lookbooks SET status='spec_ready' WHERE id=?").run(lookbookId); return { spec, warnings, costUsd: lookbookCost(lookbookId).usd }; }
       const kit = await compileKit(lookbookId, progress, { reuse: true }); // the stored kit was already paid for: re-run only the free steps
       return { spec, warnings: kit.warnings, costUsd: kit.costUsd, kit };
     }
@@ -52,6 +53,7 @@ export async function ingestLookbook(lookbookId: number, progress: Progress = ()
 
     // nothing the look book states may be lost: merge the parsed structure into the spec (names, roles, rules, voice, formats)
     const spec = anatomy ? reconcileSpec(specRaw, anatomy) : specRaw;
+    if (opts.brief?.trim()) spec.brief = opts.brief.trim();
     if (anatomy) await fs.writeFile(path.join(dir, "anatomy.json"), JSON.stringify(anatomy, null, 1));
     progress("fonts", "Downloading fonts from Google Fonts");
     spec.layout.canvas = { w: 1080, h: 1350 };
@@ -84,6 +86,7 @@ export async function ingestLookbook(lookbookId: number, progress: Progress = ()
     const cost = lookbookCost(lookbookId);
     db().prepare("UPDATE lookbooks SET spec_json=?, ingest_cost_json=?, status='spec_ready' WHERE id=?").run(JSON.stringify(spec), JSON.stringify(cost), lookbookId);
     progress("spec", "Style spec ready");
+    if (opts.stopAfterSpec) return { spec, warnings, costUsd: cost.usd }; // the admin chooses which templates to build next
     const kit = await compileKit(lookbookId, progress);
     warnings.push(...kit.warnings);
     return { spec, warnings, costUsd: kit.costUsd, kit };
