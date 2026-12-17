@@ -1,3 +1,4 @@
+import { managedGuard } from "@/lib/packages";
 import { NextResponse, type NextRequest } from "next/server";
 import { getLookbook } from "@/lib/db/repo";
 import { compileKit } from "@/lib/ingest/compile";
@@ -17,5 +18,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 }
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id), body = await req.json().catch(() => ({}));
+  { const mg = managedGuard(id); if (mg) return err(mg, 409); }
   return sse(async (send) => { const r = await compileKit(id, (stage, detail) => send("progress", { stage, detail }), { reuse: !!body.reuse }); return { fidelity: r.score, warnings: r.warnings, costUsd: r.costUsd }; });
 }

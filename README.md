@@ -97,3 +97,12 @@ DECISIONS.md    design decisions and trade-offs;  NOTE.md  one-page pipeline not
 - Template quality depends on the model's drawing of the look book, so two ingests of the same PDF can differ (fidelity roughly 60 to 90). The automatic fixes catch most defects, "Re-polish" is free, and "Rebuild from scratch" is a paid retry.
 - Raster textures cannot be tuned automatically. The Gemini direct fallback is implemented but lightly tested live.
 - AI-reviewed guidelines (tone, "one idea per slide") can be strict; they are labelled as AI-checked.
+
+
+## Brands, admin and users
+
+- **Each brand is a package** in `brands/<slug>/` (source PDF, `spec.json` rules, `kit/` templates, `assets/`, `fonts/`). Packages are committed to git; the live site only reads them and loads them at start-up. Nothing is shared between brands.
+- **Admin work happens locally** (`ADMIN_MODE=1`): `pnpm brand ingest "Name" file.pdf`, `pnpm brand rebuild <slug>`, `pnpm brand check [slug]`, `pnpm brand verify`, `pnpm brand list`. Ingest and rebuild need `OPENROUTER_API_KEY` in the environment for that run.
+- **Admin screen**: `pnpm admin` then open http://localhost:3100/admin. See each package's per-template fidelity, open a brand's templates and fix them with instructions (changes are written into `brands/<slug>/`), then commit and push.
+- **On the live site** ingestion, rebuilds, template edits and `/admin` are closed. Users pick a brand, see the cost estimate, generate, edit text/fonts/pictures and download.
+- `pnpm brand verify` fails if a package is incomplete, does not render from its own folder, or a template is below its threshold (`minFidelity` in `brand.json`, default 85, or `BRAND_MIN_FIDELITY`).

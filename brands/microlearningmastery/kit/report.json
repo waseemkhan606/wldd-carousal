@@ -1,0 +1,756 @@
+{
+ "score": 88.77488942148202,
+ "min": 84.63988101297116,
+ "perArchetype": {
+  "ek-number": {
+   "score": 85.4260846046156,
+   "metrics": {
+    "pixel": 92.13048547369324,
+    "ssim": 0.9160791236444015,
+    "layout": 78.72168373553797,
+    "matched": 0.4883720930232558,
+    "posErrPx": 7.091004923736272,
+    "sizeRatio": 0.9497549407579625,
+    "score": 85.4260846046156,
+    "issues": [
+     "slot \"tag_2\": reference block \"EK…\" is at x=92, y=91, w=47, h=34, left-aligned; fix: move by dx=18px, dy=2px; text block height should be 34px (is 39px); font size roughly ×0.93; text colour should be about #E4232B (renders #141414)."
+    ],
+    "slots": {
+     "headline": {
+      "ref": {
+       "x": 57.999997333333326,
+       "y": 52.83104933333334,
+       "w": 700.9920986666666,
+       "h": 496.77243866666663
+      },
+      "got": {
+       "x": 58,
+       "y": 52,
+       "w": 683,
+       "h": 495
+      },
+      "nWords": 2,
+      "chars": 6,
+      "sizeRatio": 0.9964320913788538,
+      "lines": 1,
+      "refColor": "#E4232B",
+      "gotColor": "#E4232B",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "tag_2": {
+      "ref": {
+       "x": 92.24759466666666,
+       "y": 91.33383333333332,
+       "w": 47.13486666666665,
+       "h": 34.19277733333335
+      },
+      "got": {
+       "x": 74.24707794189453,
+       "y": 88.86730194091797,
+       "w": 53.589630126953125,
+       "h": 39.48406219482422
+      },
+      "nWords": 1,
+      "chars": 2,
+      "sizeRatio": 1.1547486128403084,
+      "lines": 12,
+      "refColor": "#E4232B",
+      "gotColor": "#141414",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "body": {
+      "ref": {
+       "x": 91.79212933333334,
+       "y": 1016.4354066666666,
+       "w": 174.78548266666667,
+       "h": 54.90266000000008
+      },
+      "got": {
+       "x": 85.76985168457031,
+       "y": 1014.6220703125,
+       "w": 180.2804412841797,
+       "h": 57.2022705078125
+      },
+      "nWords": 1,
+      "chars": 5,
+      "sizeRatio": 1.0418852293825556,
+      "lines": 14,
+      "refColor": "#131313",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "body_2": {
+      "refPitch": 40.99999733333334,
+      "gotPitch": 41,
+      "wordTrack": 0.2849902222222269,
+      "ref": {
+       "x": 86.99999599999998,
+       "y": 1134.6599493333333,
+       "w": 708.5693719999999,
+       "h": 73.63999600000011
+      },
+      "got": {
+       "x": 87,
+       "y": 1135,
+       "w": 698,
+       "h": 72
+      },
+      "nWords": 17,
+      "chars": 102,
+      "sizeRatio": 0.9497549407579625,
+      "lines": 2,
+      "refColor": "#131313",
+      "gotColor": "#141414",
+      "refFont": "ArchivoSemiBold",
+      "tracked": false,
+      "align": "left"
+     }
+    },
+    "absentFurniture": []
+   },
+   "source_page": 3,
+   "judge": 100,
+   "judgeDiffs": []
+  },
+  "guess-karo": {
+   "score": 87.12653604556246,
+   "metrics": {
+    "pixel": 88.41470297277874,
+    "ssim": 0.8698327677514224,
+    "layout": 85.83836911834617,
+    "matched": 0.5555555555555556,
+    "posErrPx": 1.6397896107101948,
+    "sizeRatio": 1.0028771595020123,
+    "score": 87.12653604556246,
+    "issues": [
+     "slot \"option_b\": reference block \"2 GUNA…\" is at x=93, y=741, w=250, h=144, left-aligned; fix: text colour should be about #1D61B0 (renders #141414).",
+     "slot \"option_a\": reference block \"5 GUNA…\" is at x=588, y=737, w=250, h=143, left-aligned; fix: text colour should be about #1D61B0 (renders #141414).",
+     "slot \"option_c\": reference block \"BARABAR…\" is at x=91, y=961, w=315, h=143, left-aligned; fix: text colour should be about #E3232A (renders #141414).",
+     "slot \"option_d\": reference block \"100 GUNA…\" is at x=590, y=963, w=328, h=144, left-aligned; fix: text colour should be about #E3232A (renders #141414).",
+     "reference text \"G U E S S K A RO\" (x=92, y=71, 31px, ink #131313) is not present in your render: add the slot/furniture or use this exact text in sample_slots."
+    ],
+    "slots": {
+     "headline": {
+      "refPitch": 134.99999466666668,
+      "gotPitch": 134.984375,
+      "wordTrack": 1.5939674666666632,
+      "ref": {
+       "x": 59.999997333333326,
+       "y": 147.26463866666666,
+       "w": 730.3050213333332,
+       "h": 488.7841586666667
+      },
+      "got": {
+       "x": 60,
+       "y": 148,
+       "w": 713,
+       "h": 488.96875
+      },
+      "nWords": 5,
+      "chars": 28,
+      "sizeRatio": 0.9964320936502753,
+      "lines": 3,
+      "refColor": "#FFD21F",
+      "gotColor": "#FFD21F",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "option_b": {
+      "ref": {
+       "x": 93.48191599999998,
+       "y": 740.6039973333333,
+       "w": 250.191964,
+       "h": 143.87678533333326
+      },
+      "got": {
+       "x": 92.18639373779297,
+       "y": 739.7979736328125,
+       "w": 250.52777862548828,
+       "h": 144.41845703125
+      },
+      "nWords": 2,
+      "chars": 6,
+      "sizeRatio": 1.0045961145364684,
+      "lines": 4,
+      "refColor": "#1D61B0",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "option_a": {
+      "ref": {
+       "x": 587.9128226666667,
+       "y": 736.5934466666665,
+       "w": 250.22281466666664,
+       "h": 142.80042133333336
+      },
+      "got": {
+       "x": 588.011474609375,
+       "y": 735.4227905273438,
+       "w": 250.835693359375,
+       "h": 143.1634521484375
+      },
+      "nWords": 2,
+      "chars": 6,
+      "sizeRatio": 1.003169206087883,
+      "lines": 3,
+      "refColor": "#1D61B0",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "option_c": {
+      "ref": {
+       "x": 91.08795333333333,
+       "y": 961.2933119999999,
+       "w": 315.16337999999996,
+       "h": 143.23015466666664
+      },
+      "got": {
+       "x": 90.4441909790039,
+       "y": 956.2633666992188,
+       "w": 317.68939208984375,
+       "h": 152.47808837890625
+      },
+      "nWords": 1,
+      "chars": 7,
+      "sizeRatio": 1.0645669463512193,
+      "lines": 4,
+      "refColor": "#E3232A",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "body": {
+      "wordTrack": -0.2406463510742185,
+      "ref": {
+       "x": 91.3389,
+       "y": 1228.7549893333332,
+       "w": 402.92337466666663,
+       "h": 40.40436799999998
+      },
+      "got": {
+       "x": 90.5455093383789,
+       "y": 1227.732666015625,
+       "w": 403.6577682495117,
+       "h": 41.5382080078125
+      },
+      "nWords": 3,
+      "chars": 19,
+      "sizeRatio": 1.0475762021402477,
+      "lines": 1,
+      "refColor": "#131313",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "option_d": {
+      "wordTrack": -0.36902048437499246,
+      "ref": {
+       "x": 590.174592,
+       "y": 963.0159053333333,
+       "w": 327.918824,
+       "h": 144.4279213333333
+      },
+      "got": {
+       "x": 590.1506958007812,
+       "y": 962.6270751953125,
+       "w": 326.81903076171875,
+       "h": 144.755126953125
+      },
+      "nWords": 2,
+      "chars": 8,
+      "sizeRatio": 1.0028771595020123,
+      "lines": 4,
+      "refColor": "#E3232A",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     }
+    },
+    "absentFurniture": []
+   },
+   "source_page": 4,
+   "judge": 97,
+   "judgeDiffs": [
+    "furniture: The circular logo icon at the bottom right has a selection/bounding box (red dots and handles) visible around it in the render."
+   ]
+  },
+  "breakdown-cover": {
+   "score": 84.63988101297116,
+   "metrics": {
+    "pixel": 84.42452211982332,
+    "ssim": 0.828546365127173,
+    "layout": 84.85523990611898,
+    "matched": 0.5714285714285714,
+    "posErrPx": 4.655657927863649,
+    "sizeRatio": 0.9929358349200262,
+    "score": 84.63988101297116,
+    "issues": [
+     "slot \"headline\": reference block \"VENUS PE DIN, EK…\" is at x=58, y=124, w=665, h=461, left-aligned; fix: text colour should be about #F8F2E2 (renders #E4232B).",
+     "slot \"subhead\": reference block \"EK SAAL SE HAI. LAMBA…\" is at x=58, y=516, w=653, h=364, left-aligned; fix: text colour should be about #F8F2E2 (renders #E4232B).",
+     "slot \"Slide count\": reference block \"01/05…\" is at x=916, y=74, w=88, h=33, left-aligned; fix: text colour should be about #131313 (renders #F8F2E2).",
+     "reference text \"N\" (x=291, y=77, 34px, ink #131313) is not present in your render: add the slot/furniture or use this exact text in sample_slots.",
+     "reference text \"W\" (x=260, y=79, 34px, ink #131313) is not present in your render: add the slot/furniture or use this exact text in sample_slots.",
+     "reference text \"O\" (x=235, y=80, 34px, ink #131313) is not present in your render: add the slot/furniture or use this exact text in sample_slots.",
+     "reference text \"D\" (x=212, y=82, 34px, ink #131313) is not present in your render: add the slot/furniture or use this exact text in sample_slots.",
+     "reference text \"K\" (x=186, y=84, 34px, ink #131313) is not present in your render: add the slot/furniture or use this exact text in sample_slots.",
+     "largest visual difference is in the centre region (15% mean colour difference): compare backgrounds, decoration and shapes there.",
+     "largest visual difference is in the top region (11% mean colour difference): compare backgrounds, decoration and shapes there."
+    ],
+    "slots": {
+     "headline": {
+      "refPitch": 174.99999266666663,
+      "gotPitch": 175,
+      "wordTrack": 1.8506554666666601,
+      "ref": {
+       "x": 57.999997333333326,
+       "y": 123.50878,
+       "w": 665.4043893333331,
+       "h": 461.020488
+      },
+      "got": {
+       "x": 58,
+       "y": 124,
+       "w": 649,
+       "h": 459
+      },
+      "nWords": 4,
+      "chars": 16,
+      "sizeRatio": 0.992935839548766,
+      "lines": 2,
+      "refColor": "#F8F2E2",
+      "gotColor": "#E4232B",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "subhead": {
+      "refPitch": 137.99999400000002,
+      "gotPitch": 137.96875,
+      "wordTrack": 1.3831999999999993,
+      "ref": {
+       "x": 57.999997333333326,
+       "y": 515.5595453333333,
+       "w": 653.4902079999999,
+       "h": 363.805648
+      },
+      "got": {
+       "x": 58,
+       "y": 515,
+       "w": 639,
+       "h": 361.96875
+      },
+      "nWords": 5,
+      "chars": 21,
+      "sizeRatio": 0.9920035011110232,
+      "lines": 3,
+      "refColor": "#F8F2E2",
+      "gotColor": "#E4232B",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "cta": {
+      "wordTrack": -0.3107847714843729,
+      "ref": {
+       "x": 91.59011733333332,
+       "y": 1196.6981746666665,
+       "w": 290.74245200000007,
+       "h": 52.510098666666636
+      },
+      "got": {
+       "x": 90.51829528808594,
+       "y": 1195.6622314453125,
+       "w": 292.22972106933594,
+       "h": 53.126220703125
+      },
+      "nWords": 2,
+      "chars": 10,
+      "sizeRatio": 1.014022317982436,
+      "lines": 1,
+      "refColor": "#131313",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "Slide count": {
+      "ref": {
+       "x": 915.6093413333333,
+       "y": 73.65999333333333,
+       "w": 88.37993066666661,
+       "h": 32.63999866666667
+      },
+      "got": {
+       "x": 916,
+       "y": 73,
+       "w": 88.40625,
+       "h": 31
+      },
+      "nWords": 1,
+      "chars": 5,
+      "sizeRatio": 0.9497549407579632,
+      "lines": 4,
+      "refColor": "#131313",
+      "gotColor": "#F8F2E2",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     }
+    },
+    "absentFurniture": []
+   },
+   "source_page": 5,
+   "judge": 100,
+   "judgeDiffs": []
+  },
+  "breakdown-inside-paper": {
+   "score": 93.6109416356787,
+   "metrics": {
+    "pixel": 91.5747111379539,
+    "ssim": 0.911648923283661,
+    "layout": 95.6471721334035,
+    "matched": 1,
+    "posErrPx": 2.3407435296463905,
+    "sizeRatio": 0.9446486928104613,
+    "score": 93.6109416356787,
+    "issues": [
+     "slot \"Slide count\": reference block \"02/05…\" is at x=916, y=74, w=88, h=33, left-aligned; fix: text colour should be about #131313 (renders #F8F2E2).",
+     "slot \"number\": reference block \"243…\" is at x=58, y=127, w=631, h=632, left-aligned; fix: text colour should be about #1E62B0 (renders #F8F2E2).",
+     "slot \"subhead\": reference block \"DIN EK BAAR GHOOMNE MEIN…\" is at x=92, y=703, w=929, h=87, left-aligned; fix: text colour should be about #1E62B0 (renders #141414)."
+    ],
+    "slots": {
+     "tag": {
+      "refPitch": 14.067069599999996,
+      "gotPitch": 13.83249282836914,
+      "wordTrack": 0.14230524040799095,
+      "ref": {
+       "x": 92.16349919999998,
+       "y": 66.34546559999994,
+       "w": 366.724032,
+       "h": 56.77291680000009
+      },
+      "got": {
+       "x": 91.61115264892578,
+       "y": 65.38573455810547,
+       "w": 364.94844818115234,
+       "h": 56.29295349121094
+      },
+      "nWords": 2,
+      "chars": 15,
+      "sizeRatio": 0.9954218291799829,
+      "lines": 3,
+      "refColor": "#131313",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "Slide count": {
+      "ref": {
+       "x": 915.6093552,
+       "y": 73.65996479999994,
+       "w": 88.37993280000012,
+       "h": 32.64000000000006
+      },
+      "got": {
+       "x": 916,
+       "y": 73,
+       "w": 88.40625,
+       "h": 31
+      },
+      "nWords": 1,
+      "chars": 5,
+      "sizeRatio": 0.9497549019607828,
+      "lines": 2,
+      "refColor": "#131313",
+      "gotColor": "#F8F2E2",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "number": {
+      "ref": {
+       "x": 57.999988800000004,
+       "y": 126.96676320000006,
+       "w": 631.0171775999999,
+       "h": 632.2558464
+      },
+      "got": {
+       "x": 58,
+       "y": 129,
+       "w": 621,
+       "h": 630
+      },
+      "nWords": 1,
+      "chars": 3,
+      "sizeRatio": 0.9964320671562872,
+      "lines": 1,
+      "refColor": "#1E62B0",
+      "gotColor": "#F8F2E2",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "body": {
+      "refPitch": 48.999998400000095,
+      "gotPitch": 48.984375,
+      "wordTrack": 0.0544294666666616,
+      "ref": {
+       "x": 65.99999039999999,
+       "y": 864.3919536,
+       "w": 779.2202688,
+       "h": 88.1679984000001
+      },
+      "got": {
+       "x": 66,
+       "y": 864,
+       "w": 778.203125,
+       "h": 85.984375
+      },
+      "nWords": 17,
+      "chars": 87,
+      "sizeRatio": 0.9446486928104613,
+      "lines": 2,
+      "refColor": "#131313",
+      "gotColor": "#141414",
+      "refFont": "ArchivoSemiBold",
+      "tracked": false,
+      "align": "left"
+     },
+     "subhead": {
+      "refPitch": 17.994403199999738,
+      "gotPitch": 17.414825439453125,
+      "wordTrack": -0.1822320974609184,
+      "ref": {
+       "x": 91.9011504,
+       "y": 703.3929744000001,
+       "w": 928.5185520000001,
+       "h": 86.74663679999992
+      },
+      "got": {
+       "x": 96.76117706298828,
+       "y": 701.0250854492188,
+       "w": 918.4655685424805,
+       "h": 89.967529296875
+      },
+      "nWords": 5,
+      "chars": 24,
+      "sizeRatio": 1.0714423369535706,
+      "lines": 3,
+      "refColor": "#1E62B0",
+      "gotColor": "#141414",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     }
+    },
+    "absentFurniture": []
+   },
+   "source_page": 6,
+   "judge": 87,
+   "judgeDiffs": [
+    "decor_elements: Red selection handles/dots are visible around the circular logo badge at the bottom right",
+    "background: A solid dark outer border framing line is present around the perimeter of the slide"
+   ]
+  },
+  "breakdown-inside-blue": {
+   "score": 93.07100380858222,
+   "metrics": {
+    "pixel": 92.89766981825525,
+    "ssim": 0.9239569939808283,
+    "layout": 93.24433779890917,
+    "matched": 0.92,
+    "posErrPx": 2.34782936588221,
+    "sizeRatio": 0.9446486928104613,
+    "score": 93.07100380858222,
+    "issues": [
+     "slot \"number\": reference block \"225…\" is at x=58, y=127, w=631, h=632, left-aligned; fix: text colour should be about #FFD21F (renders #1E62B0).",
+     "slot \"subhead\": reference block \"DIN SOORAJ KA EK…\" is at x=92, y=715, w=612, h=75, left-aligned; fix: text colour should be about #FFD21F (renders #141414).",
+     "slot \"Slide count\": reference block \"03/05…\" is at x=916, y=74, w=88, h=33, left-aligned; fix: text colour should be about #131313 (renders #F8F2E2)."
+    ],
+    "slots": {
+     "tag": {
+      "refPitch": 14.067069599999996,
+      "gotPitch": 13.83249282836914,
+      "wordTrack": 0.14230524040799095,
+      "ref": {
+       "x": 92.16337919999987,
+       "y": 66.34546559999994,
+       "w": 366.7240320000001,
+       "h": 56.77291680000009
+      },
+      "got": {
+       "x": 91.61115264892578,
+       "y": 65.38573455810547,
+       "w": 364.94844818115234,
+       "h": 56.29295349121094
+      },
+      "nWords": 2,
+      "chars": 15,
+      "sizeRatio": 0.9954218291799829,
+      "lines": 3,
+      "refColor": "#131313",
+      "gotColor": "#141414",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     },
+     "number": {
+      "ref": {
+       "x": 57.999940800000054,
+       "y": 126.96676320000006,
+       "w": 631.0171775999999,
+       "h": 632.2558464
+      },
+      "got": {
+       "x": 58,
+       "y": 130,
+       "w": 621,
+       "h": 630
+      },
+      "nWords": 1,
+      "chars": 3,
+      "sizeRatio": 0.9964320671562872,
+      "lines": 1,
+      "refColor": "#FFD21F",
+      "gotColor": "#1E62B0",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "body": {
+      "refPitch": 48.999998400000095,
+      "gotPitch": 48.984375,
+      "wordTrack": 0.05008893333336554,
+      "ref": {
+       "x": 65.99994239999987,
+       "y": 864.3919536,
+       "w": 740.6283024,
+       "h": 88.1679984000001
+      },
+      "got": {
+       "x": 66,
+       "y": 864,
+       "w": 748.453125,
+       "h": 85.984375
+      },
+      "nWords": 15,
+      "chars": 73,
+      "sizeRatio": 0.9446486928104613,
+      "lines": 2,
+      "refColor": "#F7F1E2",
+      "gotColor": "#F8F2E2",
+      "refFont": "ArchivoSemiBold",
+      "tracked": false,
+      "align": "left"
+     },
+     "subhead": {
+      "refPitch": 9.917745599999876,
+      "gotPitch": 9.928924560546875,
+      "wordTrack": 0.1576974065429558,
+      "ref": {
+       "x": 91.90134720000005,
+       "y": 715.0576320000001,
+       "w": 612.2911536,
+       "h": 75.0994079999997
+      },
+      "got": {
+       "x": 94.74525451660156,
+       "y": 711.9663696289062,
+       "w": 607.6550140380859,
+       "h": 79.11376953125
+      },
+      "nWords": 4,
+      "chars": 16,
+      "sizeRatio": 1.0775959399998565,
+      "lines": 4,
+      "refColor": "#FFD21F",
+      "gotColor": "#141414",
+      "refFont": "Anton",
+      "tracked": false,
+      "align": "left"
+     },
+     "Slide count": {
+      "ref": {
+       "x": 915.6093072,
+       "y": 73.65996479999994,
+       "w": 88.3799328,
+       "h": 32.64000000000006
+      },
+      "got": {
+       "x": 916,
+       "y": 73,
+       "w": 88.40625,
+       "h": 31
+      },
+      "nWords": 1,
+      "chars": 5,
+      "sizeRatio": 0.9497549019607828,
+      "lines": 2,
+      "refColor": "#131313",
+      "gotColor": "#F8F2E2",
+      "refFont": "ArchivoBlack",
+      "tracked": false,
+      "align": "left"
+     }
+    },
+    "absentFurniture": []
+   },
+   "source_page": 6,
+   "judge": 82,
+   "judgeDiffs": [
+    "decor_elements: Render has extra red dots surrounding the bottom-right circular logo badge."
+   ]
+  }
+ },
+ "renderProblems": {
+  "ek-number": [],
+  "guess-karo": [],
+  "breakdown-cover": [],
+  "breakdown-inside-paper": [],
+  "breakdown-inside-blue": []
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "mean": 88.83939730141086,
+   "min": 84.69197595324158,
+   "kept": true
+  }
+ ],
+ "repairs": [
+  "letter-spacing measured on 15 line(s) from the PDF's real text widths",
+  "skeleton: 5/5 templates built from the PDF's measured layout (no model call)",
+  "candidate 1: measured mean 88.8",
+  "detail audit: 23 measured text blocks checked, 5 not accounted for",
+  "decoration (ek-number, guess-karo, breakdown-cover, breakdown-inside-paper, breakdown-inside-blue): mean 88.8 → 88.8, discarded: Added Ben-Day dots texture to the background of all slides.",
+  "self-check: 92% of 39 text lines match the PDF"
+ ],
+ "warnings": [
+  "Display-size text has a fixed box, so its length limit follows the look book's sample: ek-number.tag_2 27 chars.",
+  "Look book detail not carried into the template \"ek-number\": \"NEELA KHOON. OCTOPUS KA.\" (the sample shows 2 list text block(s) but the template has 0 such slot(s))",
+  "Look book detail not carried into the template \"ek-number\": \"Do dil gills mein khoon pump karte hain,\" (the sample shows 2 list text block(s) but the template has 0 such slot(s))",
+  "Look book detail not carried into the template \"guess-karo\": \"JAWAB COMMENTS MEIN\" (the sample shows 5 list text block(s) but the template has 4 such slot(s))",
+  "Look book detail not carried into the template \"breakdown-inside-paper\": \"DIN · EK BAAR GHOOMNE MEIN\" (the sample shows 1 list text block(s) but the template has 0 such slot(s))",
+  "Look book detail not carried into the template \"breakdown-inside-blue\": \"DIN · SOORAJ KA EK CHAKKAR\" (the sample shows 1 list text block(s) but the template has 0 such slot(s))",
+  "The decoration pass did not improve the measured score (88.8 vs 88.8) and was discarded.",
+  "Self-check: \"NEELA KHO\" in \"ek-number\" still differs from the PDF (weight; match 0.2, ink ×2.34, size ×1.02)",
+  "Self-check: \"body mein. Khoon neela, kyunki copper-ba\" in \"ek-number\" still differs from the PDF (size; match 0.09, ink ×1.04, size ×0.97)",
+  "Self-check: \"· SPACE\" in \"breakdown-inside-paper\" still differs from the PDF (weight; match 0.24, ink ×0.31, size ×1.04)"
+ ],
+ "costUsd": 2.5796719
+}

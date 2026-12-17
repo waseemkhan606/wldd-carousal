@@ -1,14 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
-import { Library, LogOut, Settings, Sparkles } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Library, LogOut, Settings, ShieldCheck, Sparkles } from "lucide-react";
 import { ToastHost } from "@/components/ui";
 
 const NAV = [["/brands", "Brands", Library], ["/create", "Create", Sparkles], ["/settings", "Settings", Settings]] as const;
 
 export default function Shell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const path = usePathname();
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => { fetch("/api/mode").then((r) => r.json()).then((j) => setAdmin(!!j.admin)).catch(() => {}); }, []);
+  const nav = admin ? [...NAV, ["/admin", "Admin", ShieldCheck] as const] : NAV;
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]/85 backdrop-blur">
@@ -18,7 +21,7 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
             <span className="hidden sm:inline">Carousel Studio</span>
           </Link>
           <nav className="flex gap-0.5" aria-label="Main">
-            {NAV.map(([href, label, Icon]) => {
+            {nav.map(([href, label, Icon]) => {
               const on = path.startsWith(href) || (href === "/brands" && path.startsWith("/carousel"));
               return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${on ? "bg-white shadow-sm ring-1 ring-[var(--line)]" : "text-neutral-600 hover:bg-white/70"}`}><Icon size={15} /><span className={on ? "" : "hidden sm:inline"}>{label}</span></Link>;
             })}

@@ -1,0 +1,35 @@
+{
+ "items": [
+  {
+   "archetype": "ek-number",
+   "text": "NEELA KHOON. OCTOPUS KA.",
+   "px": 47,
+   "issue": "the sample shows 2 list text block(s) but the template has 0 such slot(s)"
+  },
+  {
+   "archetype": "ek-number",
+   "text": "Do dil gills mein khoon pump karte hain, teesra poore body mein. Khoon neela, kyunki copper-based hai.",
+   "px": 29,
+   "issue": "the sample shows 2 list text block(s) but the template has 0 such slot(s)"
+  },
+  {
+   "archetype": "guess-karo",
+   "text": "JAWAB COMMENTS MEIN",
+   "px": 28,
+   "issue": "the sample shows 5 list text block(s) but the template has 4 such slot(s)"
+  },
+  {
+   "archetype": "breakdown-inside-paper",
+   "text": "DIN · EK BAAR GHOOMNE MEIN",
+   "px": 53,
+   "issue": "the sample shows 1 list text block(s) but the template has 0 such slot(s)"
+  },
+  {
+   "archetype": "breakdown-inside-blue",
+   "text": "DIN · SOORAJ KA EK CHAKKAR",
+   "px": 53,
+   "issue": "the sample shows 1 list text block(s) but the template has 0 such slot(s)"
+  }
+ ],
+ "checked": 23
+}

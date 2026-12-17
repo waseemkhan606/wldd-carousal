@@ -1,0 +1,323 @@
+{
+ "pages": [
+  {
+   "page": 1,
+   "kind": "profile",
+   "title": "PROFILE PROFILE",
+   "blocks": 50
+  },
+  {
+   "page": 2,
+   "kind": "brand_system",
+   "title": "MICROLEARNINGMASTERY MICROLEARNINGMASTERY",
+   "blocks": 44
+  },
+  {
+   "page": 3,
+   "kind": "post",
+   "title": "POST · EK NUMBER · 1080 × 1350",
+   "blocks": 6
+  },
+  {
+   "page": 4,
+   "kind": "post",
+   "title": "POST · GUESS KARO · 1080 × 1350",
+   "blocks": 12
+  },
+  {
+   "page": 5,
+   "kind": "carousel_cover",
+   "title": "CAROUSEL · SLIDE 1 (COVER) · 1080 × 1350",
+   "blocks": 6
+  },
+  {
+   "page": 6,
+   "kind": "carousel_inside",
+   "title": "INSIDE THE INSIDE THE BREAKDOWN BREAKDOWN",
+   "blocks": 33
+  },
+  {
+   "page": 7,
+   "kind": "logo",
+   "title": "@microlearningmastery @microlearningmastery",
+   "blocks": 3
+  }
+ ],
+ "profile": {
+  "tagline": [],
+  "highlights": [],
+  "feedRules": [],
+  "page": 1
+ },
+ "colours": [
+  {
+   "name": "COLOUR 1",
+   "hex": "#E4232B",
+   "roles": [
+    "shock numbers",
+    "grounds"
+   ],
+   "usage": "shock numbers, grounds",
+   "page": 2
+  },
+  {
+   "name": "COLOUR 2",
+   "hex": "#FFD21F",
+   "roles": [
+    "grounds",
+    "headline fill"
+   ],
+   "usage": "grounds, headline fill",
+   "page": 2
+  },
+  {
+   "name": "COLOUR 3",
+   "hex": "#1E62B0",
+   "roles": [
+    "grounds",
+    "offset plate"
+   ],
+   "usage": "grounds, offset plate",
+   "page": 2
+  },
+  {
+   "name": "COLOUR 4",
+   "hex": "#141414",
+   "roles": [
+    "every outline",
+    "slips"
+   ],
+   "usage": "every outline, slips",
+   "page": 2
+  },
+  {
+   "name": "COLOUR 5",
+   "hex": "#F8F2E2",
+   "roles": [
+    "slips",
+    "breathing room"
+   ],
+   "usage": "slips, breathing room",
+   "page": 2
+  }
+ ],
+ "elements": [
+  {
+   "name": "Ben-Day dots · fixed 45°",
+   "modifier": "bigger = closer",
+   "rotation": 45,
+   "caption": "Ben-Day dots · fixed 45°, bigger = closer",
+   "page": 2
+  },
+  {
+   "name": "3 DIL DIL Stamped headline · fill + key + offset plate",
+   "modifier": "",
+   "caption": "3 DIL DIL Stamped headline · fill + key + offset plate",
+   "page": 2
+  },
+  {
+   "name": "Paper slip · key frame + offset block",
+   "modifier": "tilted",
+   "caption": "Paper slip · key frame + offset block, tilted",
+   "page": 2
+  },
+  {
+   "name": "Key-lined object · fill misregistered",
+   "modifier": "",
+   "caption": "Key-lined object · fill misregistered",
+   "page": 2
+  },
+  {
+   "name": "Crest logo on black disc · bottom-right",
+   "modifier": "",
+   "placement": "bottom-right",
+   "caption": "Crest logo on black disc · bottom-right",
+   "page": 2
+  }
+ ],
+ "type": [
+  {
+   "family": "ANTON",
+   "weights": [],
+   "roles": [
+    "HEADLINES + NUMBERS"
+   ],
+   "caption": "ANTON · HEADLINES + NUMBERS",
+   "page": 2
+  },
+  {
+   "family": "ARCHIVO BLACK",
+   "weights": [],
+   "roles": [
+    "SLIPS",
+    "TAGS"
+   ],
+   "caption": "ARCHIVO BLACK · SLIPS, TAGS",
+   "page": 2
+  },
+  {
+   "family": "ARCHIVO",
+   "weights": [
+    500
+   ],
+   "roles": [
+    "BODY"
+   ],
+   "caption": "ARCHIVO 500 · BODY",
+   "page": 2
+  },
+  {
+   "family": "? TEKO + HIND",
+   "weights": [],
+   "roles": [
+    "DEVANAGARI"
+   ],
+   "caption": "? TEKO + HIND · DEVANAGARI",
+   "page": 2
+  }
+ ],
+ "pillars": [
+  {
+   "name": "Ek Number",
+   "description": "One wild number, stamped huge",
+   "label": "POSTER POST",
+   "kind": "single",
+   "page": 2
+  },
+  {
+   "name": "Guess Karo",
+   "description": "Four options, answer in comments",
+   "label": "POSTER POST",
+   "kind": "single",
+   "page": 2
+  },
+  {
+   "name": "Breakdown",
+   "description": "5 slides, one idea each",
+   "label": "CAROUSEL",
+   "kind": "carousel",
+   "page": 2
+  },
+  {
+   "name": "Ulta Sach",
+   "description": "The truth that sounds wrong",
+   "label": "CAROUSEL",
+   "kind": "carousel",
+   "page": 2
+  }
+ ],
+ "posts": [
+  {
+   "page": 3,
+   "pillar": "EK NUMBER",
+   "width": 1080,
+   "height": 1350,
+   "sample": [
+    "3 3 DIL. DIL.",
+    "R",
+    "UNDA M A S · R E B M EK NU",
+    ". A K S U P O T C O . N O NEELA KHO",
+    "Do dil gills mein khoon pump karte hain, teesra poore body mein. Khoon neela, kyunki copper-based hai."
+   ]
+  },
+  {
+   "page": 4,
+   "pillar": "GUESS KARO",
+   "width": 1080,
+   "height": 1350,
+   "sample": [
+    "GUESS KARO",
+    "BIJLI SOORAJ BIJLI SOORAJ SE KITNI SE KITNI GARAM? GARAM?",
+    "B",
+    "A",
+    "5 GUNA",
+    "2 GUNA",
+    "C",
+    "D",
+    "BARABAR",
+    "100 GUNA",
+    "JAWAB COMMENTS MEIN"
+   ]
+  }
+ ],
+ "carousel": {
+  "insideSample": [
+   "· SPACE",
+   "· SPACE",
+   "· SPACE",
+   "02/05",
+   "03/05",
+   "04/05",
+   "BREAKDOWN",
+   "BREAKDOWN",
+   "BREAKDOWN",
+   "243 243",
+   "225 225",
+   "ULTA BHI ULTA BHI GHOOMTA HAI. GHOOMTA HAI.",
+   "HAI",
+   "SOORAJ WEST SE NIKALTA",
+   "R · SOORAJ KA EK CHAKKA",
+   "· EK BAAR GHOOMNE MEIN",
+   "DIN",
+   "DIN",
+   "Zyada-tar planets ki ulti disha mein. Wahan khade ho toh sooraj west se ugta dikhe.",
+   "Venus apni axis pe itna dheere ghoomta hai ki ek chakkar mein 243 Earth din lagte hain.",
+   "Sooraj ke charon taraf ek round sirf 225 din ka. Yaani din, saal se bada.",
+   "» Slide 1: the hook question, stamped · 2–4: one number or idea each, as big as it can go",
+   "» Each slide is one poster: one ground (yellow, blue, red or paper), one subject colour, key for lines",
+   "» Never a colour on itself: red type on red becomes paper type with a red offset",
+   "» Paper slip tag top-left, slide count top-right, crest logo on its black disc bottom-right",
+   "» Max 30 words a slide · one slip besides the tag · dots on every ground · no photos, no real faces",
+   "» Slide 5: the answer + “Follow karo” · sources in the caption"
+  ],
+  "coverPage": 5,
+  "coverLabel": "COVER",
+  "coverSample": [
+   "PACE S · N W O D K A BRE",
+   "01/05",
+   "VENUS PE VENUS PE EK DIN, EK DIN,",
+   "EK SAAL EK SAAL SE SE LAMBA HAI. LAMBA HAI.",
+   "SWIPE KARO »"
+  ],
+  "slides": 5,
+  "motto": "ONE IDEA EACH",
+  "insidePage": 6,
+  "title": "INSIDE THE INSIDE THE BREAKDOWN BREAKDOWN"
+ },
+ "rules": [],
+ "voice": {
+  "text": "Loud, playful, thoda dramatic. Like a friend who just found out something wild and can't wait to tell you. Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi. Open with the clash or the question, never with a date. Every number has a source.",
+  "sentences": [
+   "Loud, playful, thoda dramatic.",
+   "Like a friend who just found out something wild and can't wait to tell you.",
+   "Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi.",
+   "Open with the clash or the question, never with a date.",
+   "Every number has a source."
+  ],
+  "page": 6
+ },
+ "logo": {
+  "rule": "LOGO · GOLD CREST · BLAC",
+  "description": "GOLD CREST",
+  "usage": "BLAC",
+  "page": 7
+ },
+ "unmapped": [
+  {
+   "page": 7,
+   "text": "@microlearningmastery @microlearningmastery"
+  },
+  {
+   "page": 7,
+   "text": "K DISC ONLY"
+  }
+ ],
+ "coverage": {
+  "blocks": 154,
+  "mapped": 152
+ },
+ "warnings": [
+  "No rule bullets (▸) found."
+ ],
+ "concept": "POP-ART PRINT"
+}

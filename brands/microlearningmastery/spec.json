@@ -1,0 +1,1105 @@
+{
+  "brand": {
+    "name": "MicroLearningMastery",
+    "handle": "@microlearningmastery"
+  },
+  "colors": [
+    {
+      "token": "colour-1",
+      "hex": "#E4232B",
+      "role": "shock numbers, grounds",
+      "usage_notes": "Never a colour on itself: red type on red becomes paper type with a red offset",
+      "name": "COLOUR 1",
+      "roles": [
+        "shock numbers",
+        "grounds"
+      ]
+    },
+    {
+      "token": "colour-2",
+      "hex": "#FFD21F",
+      "role": "grounds, headline fill",
+      "usage_notes": "grounds, headline fill",
+      "name": "COLOUR 2",
+      "roles": [
+        "grounds",
+        "headline fill"
+      ]
+    },
+    {
+      "token": "colour-3",
+      "hex": "#1E62B0",
+      "role": "grounds, offset plate",
+      "usage_notes": "grounds, offset plate",
+      "name": "COLOUR 3",
+      "roles": [
+        "grounds",
+        "offset plate"
+      ]
+    },
+    {
+      "token": "colour-4",
+      "hex": "#141414",
+      "role": "every outline, slips",
+      "usage_notes": "every outline, slips",
+      "name": "COLOUR 4",
+      "roles": [
+        "every outline",
+        "slips"
+      ]
+    },
+    {
+      "token": "colour-5",
+      "hex": "#F8F2E2",
+      "role": "slips, breathing room",
+      "usage_notes": "slips, breathing room",
+      "name": "COLOUR 5",
+      "roles": [
+        "slips",
+        "breathing room"
+      ]
+    }
+  ],
+  "fonts": [
+    {
+      "role": "HEADLINES + NUMBERS",
+      "family": "ANTON",
+      "weights": [
+        400
+      ],
+      "devanagari_pair": "Teko",
+      "substituted": false,
+      "roles": [
+        "HEADLINES + NUMBERS"
+      ],
+      "google_fonts_family": "Anton"
+    },
+    {
+      "role": "SLIPS, TAGS",
+      "family": "ARCHIVO BLACK",
+      "weights": [
+        400
+      ],
+      "devanagari_pair": "Hind",
+      "substituted": false,
+      "roles": [
+        "SLIPS",
+        "TAGS"
+      ],
+      "google_fonts_family": "Archivo Black"
+    },
+    {
+      "role": "BODY",
+      "family": "ARCHIVO",
+      "weights": [
+        500
+      ],
+      "devanagari_pair": "Hind",
+      "substituted": false,
+      "roles": [
+        "BODY"
+      ],
+      "google_fonts_family": "Archivo"
+    },
+    {
+      "role": "DEVANAGARI",
+      "family": "? TEKO + HIND",
+      "weights": [
+        400
+      ],
+      "devanagari_pair": "Teko",
+      "substituted": true,
+      "roles": [
+        "DEVANAGARI"
+      ],
+      "google_fonts_family": "Teko"
+    }
+  ],
+  "elements": [
+    {
+      "id": "ben-day-dots",
+      "kind": "texture",
+      "description": "Ben-Day dots · fixed 45°, bigger = closer",
+      "css_hint": "radial-gradient pattern",
+      "placement": "background",
+      "rotation_deg": 45,
+      "enabled": true
+    },
+    {
+      "id": "stamped-headline",
+      "kind": "typography",
+      "description": "Stamped headline · fill + key + offset plate",
+      "css_hint": "text-shadow for key and offset",
+      "placement": "headline",
+      "enabled": true
+    },
+    {
+      "id": "paper-slip",
+      "kind": "container",
+      "description": "Paper slip · key frame + offset block, tilted",
+      "css_hint": "border, box-shadow, transform: rotate",
+      "placement": "tags, body text",
+      "enabled": true
+    },
+    {
+      "id": "key-lined-object",
+      "kind": "graphic",
+      "description": "Key-lined object · fill misregistered",
+      "css_hint": "SVG with offset fill path",
+      "placement": "illustrations",
+      "enabled": true
+    },
+    {
+      "id": "crest-logo",
+      "kind": "logo",
+      "description": "Crest logo on black disc · bottom-right",
+      "css_hint": "image",
+      "placement": "bottom-right",
+      "enabled": true
+    }
+  ],
+  "layout": {
+    "canvas": {
+      "w": 1080,
+      "h": 1350
+    },
+    "margins_px": {
+      "top": 21,
+      "right": 58,
+      "bottom": 10,
+      "left": 39
+    },
+    "grid_notes": "Four plates on paper",
+    "fixed_furniture": [
+      {
+        "what": "Paper slip tag",
+        "position": "top-left",
+        "content_hint": "Pillar name"
+      },
+      {
+        "what": "Slide count",
+        "position": "top-right",
+        "content_hint": "01/05"
+      },
+      {
+        "what": "Crest logo on black disc",
+        "position": "bottom-right",
+        "content_hint": "Logo"
+      }
+    ]
+  },
+  "archetypes": [
+    {
+      "id": "ek-number",
+      "purpose": "One wild number, stamped huge",
+      "description": "Poster post focusing on a single large number.",
+      "background_token": "colour-2",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": true
+        },
+        {
+          "name": "number",
+          "kind": "number",
+          "max_words": 1,
+          "max_chars": 5,
+          "optional": true
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "max_words": 5,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "max_words": 20,
+          "max_chars": 120,
+          "optional": false
+        },
+        {
+          "name": "tag_2",
+          "kind": "tag",
+          "max_words": 7,
+          "max_chars": 27,
+          "optional": false
+        },
+        {
+          "name": "body_2",
+          "kind": "body",
+          "max_words": 28,
+          "max_chars": 174,
+          "optional": false
+        }
+      ],
+      "source_page": 3
+    },
+    {
+      "id": "guess-karo",
+      "purpose": "Four options, answer in comments",
+      "description": "Poster post with a question and four multiple choice options.",
+      "background_token": "colour-3",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "max_words": 2,
+          "max_chars": 15,
+          "optional": false
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "max_words": 9,
+          "max_chars": 48,
+          "optional": false
+        },
+        {
+          "name": "option_a",
+          "kind": "body",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "option_b",
+          "kind": "body",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "option_c",
+          "kind": "body",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "option_d",
+          "kind": "body",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "cta",
+          "kind": "cta",
+          "max_words": 4,
+          "max_chars": 25,
+          "optional": true
+        },
+        {
+          "name": "tag_2",
+          "kind": "tag",
+          "max_words": 13,
+          "max_chars": 53,
+          "optional": true
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "max_words": 5,
+          "max_chars": 33,
+          "optional": false
+        }
+      ],
+      "source_page": 4
+    },
+    {
+      "id": "breakdown-cover",
+      "purpose": "Carousel cover",
+      "description": "Cover slide for a 5-slide carousel.",
+      "background_token": "colour-1",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "max_words": 8,
+          "max_chars": 30,
+          "optional": false
+        },
+        {
+          "name": "cta",
+          "kind": "cta",
+          "max_words": 3,
+          "max_chars": 15,
+          "optional": false
+        },
+        {
+          "name": "subhead",
+          "kind": "headline",
+          "max_words": 8,
+          "max_chars": 36,
+          "optional": false
+        }
+      ],
+      "source_page": 5
+    },
+    {
+      "id": "breakdown-inside-paper",
+      "purpose": "Inside slide with paper background",
+      "description": "Inside slide for a carousel, using the paper background.",
+      "background_token": "colour-5",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "number",
+          "kind": "number",
+          "max_words": 1,
+          "max_chars": 5,
+          "optional": false
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "max_words": 10,
+          "max_chars": 60,
+          "optional": true
+        },
+        {
+          "name": "subhead",
+          "kind": "body",
+          "max_words": 8,
+          "max_chars": 50,
+          "optional": false
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "max_words": 25,
+          "max_chars": 150,
+          "optional": false
+        },
+        {
+          "name": "stamp_text",
+          "kind": "stamp_text",
+          "max_words": 5,
+          "max_chars": 28,
+          "optional": true
+        }
+      ],
+      "source_page": 6
+    },
+    {
+      "id": "breakdown-inside-blue",
+      "purpose": "Inside slide with blue background",
+      "description": "Inside slide for a carousel, using the blue background.",
+      "background_token": "colour-3",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "max_words": 3,
+          "max_chars": 20,
+          "optional": false
+        },
+        {
+          "name": "number",
+          "kind": "number",
+          "max_words": 1,
+          "max_chars": 5,
+          "optional": false
+        },
+        {
+          "name": "subhead",
+          "kind": "body",
+          "max_words": 8,
+          "max_chars": 50,
+          "optional": false
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "max_words": 25,
+          "max_chars": 150,
+          "optional": false
+        }
+      ],
+      "source_page": 6
+    }
+  ],
+  "sequencing": [
+    {
+      "rule": "Slide 1: the hook question, stamped",
+      "machine": {
+        "type": "position_archetype",
+        "params": {
+          "position": "first",
+          "archetype_id": "breakdown-cover"
+        }
+      }
+    },
+    {
+      "rule": "2–4: one number or idea each, as big as it can go",
+      "machine": {
+        "type": "max_elements_per_slide",
+        "params": {
+          "max": 1,
+          "element_kind": "number"
+        }
+      }
+    }
+  ],
+  "rules": [
+    {
+      "text": "Never a colour on itself: red type on red becomes paper type with a red offset",
+      "machine": {
+        "type": "forbid",
+        "params": {
+          "pattern": "same color text on same color background"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "text": "Max 30 words a slide",
+      "machine": {
+        "type": "max_words_per_slide",
+        "params": {
+          "max": 30
+        }
+      },
+      "enabled": true
+    },
+    {
+      "text": "one slip besides the tag",
+      "machine": {
+        "type": "max_elements_per_slide",
+        "params": {
+          "element_kind": "paper-slip",
+          "max": 2
+        }
+      },
+      "enabled": true
+    },
+    {
+      "text": "dots on every ground",
+      "machine": {
+        "type": "require_element",
+        "params": {
+          "element_id": "ben-day-dots"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "text": "no photos, no real faces",
+      "machine": {
+        "type": "forbid",
+        "params": {
+          "pattern": "photos or real faces"
+        }
+      },
+      "enabled": true
+    }
+  ],
+  "voice": {
+    "summary": "Loud, playful, thoda dramatic.",
+    "statements": [
+      "Loud, playful, thoda dramatic.",
+      "Like a friend who just found out something wild and can't wait to tell you.",
+      "Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi.",
+      "Open with the clash or the question, never with a date.",
+      "Every number has a source."
+    ],
+    "do": [
+      "Open with the clash or the question",
+      "Use Hinglish in Latin script",
+      "Provide a source for every number"
+    ],
+    "dont": [
+      "Never open with a date"
+    ],
+    "examples": [
+      "BIJLI SOORAJ SE KITNI GARAM?",
+      "VENUS PE EK DIN, EK SAAL SE LAMBA HAI."
+    ]
+  },
+  "assets": [
+    {
+      "id": "crest-logo",
+      "kind": "image",
+      "page": 7,
+      "box": {
+        "x": 0.2,
+        "y": 0.2,
+        "w": 0.6,
+        "h": 0.4
+      }
+    },
+    {
+      "id": "logo",
+      "kind": "logo",
+      "page": 3,
+      "box": {
+        "x": 905,
+        "y": 1180,
+        "w": 123,
+        "h": 121
+      }
+    }
+  ],
+  "confidence": {
+    "overall": 0.9,
+    "low_confidence_fields": []
+  },
+  "guidelines": [
+    {
+      "id": "g01",
+      "section": "Voice",
+      "page": 6,
+      "quote": "Loud, playful, thoda dramatic. Like a friend who just found out something wild and can't wait to tell you. Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi. Open with the clash or the question, never with a date. Every number has a source.",
+      "statement": "Loud, playful, thoda dramatic",
+      "category": "voice",
+      "scope": "carousel",
+      "method": "review",
+      "enabled": true
+    },
+    {
+      "id": "g02",
+      "section": "Voice",
+      "page": 6,
+      "quote": "Loud, playful, thoda dramatic. Like a friend who just found out something wild and can't wait to tell you. Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi. Open with the clash or the question, never with a date. Every number has a source.",
+      "statement": "Like a friend who just found out something wild and can't wait to tell you",
+      "category": "voice",
+      "scope": "carousel",
+      "method": "review",
+      "enabled": true
+    },
+    {
+      "id": "g03",
+      "section": "Voice",
+      "page": 6,
+      "quote": "Loud, playful, thoda dramatic. Like a friend who just found out something wild and can't wait to tell you. Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi. Open with the clash or the question, never with a date. Every number has a source.",
+      "statement": "Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi",
+      "category": "voice",
+      "scope": "carousel",
+      "method": "review",
+      "enabled": true
+    },
+    {
+      "id": "g04",
+      "section": "Voice",
+      "page": 6,
+      "quote": "Loud, playful, thoda dramatic. Like a friend who just found out something wild and can't wait to tell you. Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi. Open with the clash or the question, never with a date. Every number has a source.",
+      "statement": "Open with the clash or the question, never with a date",
+      "category": "voice",
+      "scope": "carousel",
+      "method": "review",
+      "enabled": true
+    },
+    {
+      "id": "g05",
+      "section": "Voice",
+      "page": 6,
+      "quote": "Loud, playful, thoda dramatic. Like a friend who just found out something wild and can't wait to tell you. Hinglish in Latin script; हिंदी in Devanagari when the post is in Hindi. Open with the clash or the question, never with a date. Every number has a source.",
+      "statement": "Every number has a source",
+      "category": "voice",
+      "scope": "carousel",
+      "method": "review",
+      "enabled": true
+    },
+    {
+      "id": "g06",
+      "section": "Post format",
+      "page": 3,
+      "quote": "1080 × 1350",
+      "statement": "Every slide is 1080 × 1350 px",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "slide_size",
+        "params": {
+          "w": 1080,
+          "h": 1350
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g07",
+      "section": "Brand colours",
+      "page": 2,
+      "quote": "COLOUR 1 #E4232B · COLOUR 2 #FFD21F · COLOUR 3 #1E62B0 · COLOUR 4 #141414 · COLOUR 5 #F8F2E2",
+      "statement": "Use only the brand palette: Colour 1, Colour 2, Colour 3, Colour 4, Colour 5",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "palette_only",
+        "params": {
+          "colours": [
+            {
+              "name": "COLOUR 1",
+              "hex": "#E4232B"
+            },
+            {
+              "name": "COLOUR 2",
+              "hex": "#FFD21F"
+            },
+            {
+              "name": "COLOUR 3",
+              "hex": "#1E62B0"
+            },
+            {
+              "name": "COLOUR 4",
+              "hex": "#141414"
+            },
+            {
+              "name": "COLOUR 5",
+              "hex": "#F8F2E2"
+            }
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g08",
+      "section": "Brand colours",
+      "page": 2,
+      "quote": "COLOUR 1 #E4232B · shock numbers, grounds",
+      "statement": "Colour 1 (#E4232B) is for: shock numbers, grounds",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "colour_usage",
+        "params": {
+          "name": "COLOUR 1",
+          "hex": "#E4232B",
+          "roles": [
+            "shock numbers",
+            "grounds"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g09",
+      "section": "Brand colours",
+      "page": 2,
+      "quote": "COLOUR 2 #FFD21F · grounds, headline fill",
+      "statement": "Colour 2 (#FFD21F) is for: grounds, headline fill",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "colour_usage",
+        "params": {
+          "name": "COLOUR 2",
+          "hex": "#FFD21F",
+          "roles": [
+            "grounds",
+            "headline fill"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g10",
+      "section": "Brand colours",
+      "page": 2,
+      "quote": "COLOUR 3 #1E62B0 · grounds, offset plate",
+      "statement": "Colour 3 (#1E62B0) is for: grounds, offset plate",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "colour_usage",
+        "params": {
+          "name": "COLOUR 3",
+          "hex": "#1E62B0",
+          "roles": [
+            "grounds",
+            "offset plate"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g11",
+      "section": "Brand colours",
+      "page": 2,
+      "quote": "COLOUR 4 #141414 · every outline, slips",
+      "statement": "Colour 4 (#141414) is for: every outline, slips",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "colour_usage",
+        "params": {
+          "name": "COLOUR 4",
+          "hex": "#141414",
+          "roles": [
+            "every outline",
+            "slips"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g12",
+      "section": "Brand colours",
+      "page": 2,
+      "quote": "COLOUR 5 #F8F2E2 · slips, breathing room",
+      "statement": "Colour 5 (#F8F2E2) is for: slips, breathing room",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "colour_usage",
+        "params": {
+          "name": "COLOUR 5",
+          "hex": "#F8F2E2",
+          "roles": [
+            "slips",
+            "breathing room"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g13",
+      "section": "Type",
+      "page": 2,
+      "quote": "ANTON · HEADLINES + NUMBERS",
+      "statement": "Anton is for headlines + numbers",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "fonts_by_role",
+        "params": {
+          "family": "ANTON",
+          "roles": [
+            "HEADLINES + NUMBERS"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g14",
+      "section": "Type",
+      "page": 2,
+      "quote": "ARCHIVO BLACK · SLIPS, TAGS",
+      "statement": "Archivo Black is for slips, tags",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "fonts_by_role",
+        "params": {
+          "family": "ARCHIVO BLACK",
+          "roles": [
+            "SLIPS",
+            "TAGS"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g15",
+      "section": "Type",
+      "page": 2,
+      "quote": "ARCHIVO 500 · BODY",
+      "statement": "Archivo 500 is for body",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "fonts_by_role",
+        "params": {
+          "family": "ARCHIVO",
+          "roles": [
+            "BODY"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g16",
+      "section": "Type",
+      "page": 2,
+      "quote": "? TEKO + HIND · DEVANAGARI",
+      "statement": "? Teko + Hind is for devanagari",
+      "category": "design",
+      "scope": "slide",
+      "method": "code",
+      "check": {
+        "type": "fonts_by_role",
+        "params": {
+          "family": "? TEKO + HIND",
+          "roles": [
+            "DEVANAGARI"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g17",
+      "section": "Elements",
+      "page": 2,
+      "quote": "Ben-Day dots · fixed 45°, bigger = closer",
+      "statement": "Ben-Day Dots · Fixed 45°, bigger = closer",
+      "category": "design",
+      "scope": "slide",
+      "method": "template",
+      "check": {
+        "type": "element_present",
+        "params": {
+          "name": "Ben-Day dots · fixed 45°",
+          "rotation": 45
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g18",
+      "section": "Elements",
+      "page": 2,
+      "quote": "3 DIL DIL Stamped headline · fill + key + offset plate",
+      "statement": "3 Dil Dil Stamped Headline · Fill + Key + Offset Plate",
+      "category": "design",
+      "scope": "slide",
+      "method": "template",
+      "check": {
+        "type": "element_present",
+        "params": {
+          "name": "3 DIL DIL Stamped headline · fill + key + offset plate"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g19",
+      "section": "Elements",
+      "page": 2,
+      "quote": "Paper slip · key frame + offset block, tilted",
+      "statement": "Paper Slip · Key Frame + Offset Block, tilted",
+      "category": "design",
+      "scope": "slide",
+      "method": "template",
+      "check": {
+        "type": "element_present",
+        "params": {
+          "name": "Paper slip · key frame + offset block"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g20",
+      "section": "Elements",
+      "page": 2,
+      "quote": "Key-lined object · fill misregistered",
+      "statement": "Key-Lined Object · Fill Misregistered",
+      "category": "design",
+      "scope": "slide",
+      "method": "template",
+      "check": {
+        "type": "element_present",
+        "params": {
+          "name": "Key-lined object · fill misregistered"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g21",
+      "section": "Elements",
+      "page": 2,
+      "quote": "Crest logo on black disc · bottom-right",
+      "statement": "Crest Logo On Black Disc · Bottom-Right",
+      "category": "design",
+      "scope": "slide",
+      "method": "template",
+      "check": {
+        "type": "logo_asset",
+        "params": {
+          "name": "Crest logo on black disc · bottom-right",
+          "placement": "bottom-right"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g22",
+      "section": "Logo",
+      "page": 7,
+      "quote": "LOGO · GOLD CREST · BLAC",
+      "statement": "Blac",
+      "category": "brand",
+      "scope": "slide",
+      "method": "template",
+      "check": {
+        "type": "logo_asset",
+        "params": {
+          "usage": "BLAC"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g23",
+      "section": "Content pillars",
+      "page": 2,
+      "quote": "Ek Number · One wild number, stamped huge · POSTER POST",
+      "statement": "Ek Number: One wild number, stamped huge (single post)",
+      "category": "structure",
+      "scope": "carousel",
+      "method": "info",
+      "check": {
+        "type": "format",
+        "params": {
+          "name": "Ek Number",
+          "kind": "single"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g24",
+      "section": "Content pillars",
+      "page": 2,
+      "quote": "Guess Karo · Four options, answer in comments · POSTER POST",
+      "statement": "Guess Karo: Four options, answer in comments (single post)",
+      "category": "structure",
+      "scope": "carousel",
+      "method": "info",
+      "check": {
+        "type": "format",
+        "params": {
+          "name": "Guess Karo",
+          "kind": "single"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g25",
+      "section": "Content pillars",
+      "page": 2,
+      "quote": "Breakdown · 5 slides, one idea each · CAROUSEL",
+      "statement": "Breakdown: 5 slides, one idea each (carousel)",
+      "category": "structure",
+      "scope": "carousel",
+      "method": "info",
+      "check": {
+        "type": "format",
+        "params": {
+          "name": "Breakdown",
+          "kind": "carousel"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "g26",
+      "section": "Content pillars",
+      "page": 2,
+      "quote": "Ulta Sach · The truth that sounds wrong · CAROUSEL",
+      "statement": "Ulta Sach: The truth that sounds wrong (carousel)",
+      "category": "structure",
+      "scope": "carousel",
+      "method": "info",
+      "check": {
+        "type": "format",
+        "params": {
+          "name": "Ulta Sach",
+          "kind": "carousel"
+        }
+      },
+      "enabled": true
+    }
+  ],
+  "formats": [
+    {
+      "id": "ek-number",
+      "name": "Ek Number",
+      "description": "One wild number, stamped huge",
+      "kind": "single",
+      "label": "POSTER POST",
+      "stamped": true,
+      "page": 3
+    },
+    {
+      "id": "guess-karo",
+      "name": "Guess Karo",
+      "description": "Four options, answer in comments",
+      "kind": "single",
+      "label": "POSTER POST",
+      "stamped": false,
+      "page": 4
+    },
+    {
+      "id": "breakdown",
+      "name": "Breakdown",
+      "description": "5 slides, one idea each",
+      "kind": "carousel",
+      "label": "CAROUSEL",
+      "slides": 5,
+      "stamped": false
+    },
+    {
+      "id": "ulta-sach",
+      "name": "Ulta Sach",
+      "description": "The truth that sounds wrong",
+      "kind": "carousel",
+      "label": "CAROUSEL",
+      "slides": 5,
+      "stamped": false
+    }
+  ],
+  "lookbook": {
+    "concept": "POP-ART PRINT",
+    "tagline": [],
+    "highlights": [],
+    "feedRules": [],
+    "slides": 5,
+    "motto": "ONE IDEA EACH",
+    "coverPage": 5,
+    "insidePage": 6,
+    "logo": {
+      "description": "GOLD CREST",
+      "usage": "BLAC"
+    },
+    "coverage": {
+      "blocks": 154,
+      "mapped": 152
+    },
+    "warnings": [
+      "No rule bullets (▸) found."
+    ]
+  }
+}

@@ -20,7 +20,7 @@ const EditOutput = z.object({
 
 const files = kitFiles;
 
-export const kitDirOf = (lookbookId: number) => { const lb = getLookbook(lookbookId); if (!lb) throw new Error("Look book not found"); return path.join(lookbookDir(getBrand(lb.brand_id)!.slug, lb.version), "kit"); };
+export const kitDirOf = (lookbookId: number) => { const lb = getLookbook(lookbookId); if (!lb) throw new Error("Look book not found"); return lb.kit_path ?? path.join(lookbookDir(getBrand(lb.brand_id)!.slug, lb.version), "kit"); }; // a brand package keeps its kit in the repo
 
 /** The kits saved before each edit, oldest first (an older save held only one kit, as a plain object). */
 async function undoStack(f: ReturnType<typeof files>): Promise<KitOutput[]> {

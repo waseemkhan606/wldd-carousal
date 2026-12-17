@@ -8,6 +8,7 @@ import { StyleSpec } from "./spec";
 import { writeKit, type KitOutput } from "./kit";
 import { fetchGoogleFont, fetchDevanagariPair } from "./fonts";
 import { renderSlide } from "../render/renderer";
+import { writeSpecThrough } from "../packages";
 
 const sig = (s: StyleSpec) => JSON.stringify({ a: s.archetypes.map((x) => [x.id, x.background_token, x.slots.map((y) => [y.name, y.kind])]), e: s.elements.map((x) => [x.id, x.enabled !== false]), f: s.layout.fixed_furniture.map((x) => x.what) });
 const fontSig = (s: StyleSpec) => JSON.stringify(s.fonts.map((f) => [f.role, f.google_fonts_family ?? f.family, f.devanagari_pair, [...f.weights].sort()]));
@@ -15,7 +16,7 @@ const fontSig = (s: StyleSpec) => JSON.stringify(s.fonts.map((f) => [f.role, f.g
 export async function applySpecEdit(lookbookId: number, input: unknown): Promise<{ warnings: string[]; needsRebuild: boolean; changes: string[] }> {
   const lb = getLookbook(lookbookId); if (!lb || !lb.spec_json) throw new Error("This look book has no spec yet.");
   const next = StyleSpec.parse(input), prev = StyleSpec.parse(JSON.parse(lb.spec_json));
-  const brand = getBrand(lb.brand_id)!, dir = lookbookDir(brand.slug, lb.version);
+  const brand = getBrand(lb.brand_id)!, dir = lb.kit_path ? path.dirname(lb.kit_path) : lookbookDir(brand.slug, lb.version); // a package keeps fonts and spec beside its kit
   const warnings: string[] = [], changes: string[] = [];
   const tokens = new Set(next.colors.map((c) => c.token));
   for (const a of next.archetypes) if (!tokens.has(a.background_token)) throw new Error(`Archetype "${a.id}" uses a colour token that doesn't exist: ${a.background_token}`);
@@ -40,6 +41,7 @@ export async function applySpecEdit(lookbookId: number, input: unknown): Promise
 
   await fs.writeFile(path.join(dir, "spec.json"), JSON.stringify(next, null, 2));
   db().prepare("UPDATE lookbooks SET spec_json=?, spec_user_edited=1 WHERE id=?").run(JSON.stringify(next), lookbookId);
+  writeSpecThrough(lookbookId, JSON.stringify(next, null, 2));
 
   // deterministic re-compile of the existing kit with the edited variables/fonts/budgets
   if (lb.kit_path) {

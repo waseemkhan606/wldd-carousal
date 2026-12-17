@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
     "test": "vitest run",
-    "e2e": "tsx scripts/e2e.ts"
+    "e2e": "tsx scripts/e2e.ts",
+    "brand": "tsx scripts/brand.ts",
+    "admin": "ADMIN_MODE=1 next dev -p 3100"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

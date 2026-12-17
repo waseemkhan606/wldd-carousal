@@ -1,0 +1,106 @@
+{
+ "byArchetype": {
+  "ek-number": {},
+  "guess-karo": {
+   "headline": {
+    "px": 145,
+    "weight": 400,
+    "lineHeight": 0.931,
+    "upper": true,
+    "tracked": false,
+    "fontRole": "HEADLINES + NUMBERS",
+    "kind": "headline"
+   }
+  },
+  "breakdown-cover": {
+   "headline": {
+    "px": 189,
+    "weight": 400,
+    "lineHeight": 0.926,
+    "upper": true,
+    "tracked": false,
+    "fontRole": "HEADLINES + NUMBERS",
+    "kind": "headline"
+   },
+   "subhead": {
+    "px": 149,
+    "weight": 400,
+    "lineHeight": 0.926,
+    "upper": true,
+    "tracked": false,
+    "fontRole": "HEADLINES + NUMBERS",
+    "kind": "headline"
+   },
+   "tag": {
+    "px": 34,
+    "weight": 900,
+    "upper": true,
+    "tracked": false,
+    "fontRole": "SLIPS, TAGS",
+    "kind": "tag"
+   },
+   "cta": {
+    "px": 40,
+    "weight": 900,
+    "upper": true,
+    "tracked": false,
+    "fontRole": "SLIPS, TAGS",
+    "kind": "cta"
+   }
+  },
+  "breakdown-inside-paper": {
+   "tag": {
+    "px": 29,
+    "weight": 900,
+    "upper": true,
+    "tracked": false,
+    "fontRole": "SLIPS, TAGS",
+    "kind": "tag"
+   }
+  },
+  "breakdown-inside-blue": {
+   "number": {
+    "px": 418,
+    "weight": 400,
+    "upper": false,
+    "tracked": false,
+    "fontRole": "HEADLINES + NUMBERS",
+    "kind": "headline"
+   },
+   "tag": {
+    "px": 29,
+    "weight": 900,
+    "upper": true,
+    "tracked": false,
+    "fontRole": "SLIPS, TAGS",
+    "kind": "tag"
+   }
+  }
+ },
+ "roles": {
+  "headline": {
+   "px": 189,
+   "min": 145,
+   "max": 418,
+   "weight": 400,
+   "fontRole": "HEADLINES + NUMBERS",
+   "samples": 4
+  },
+  "tag": {
+   "px": 29,
+   "min": 29,
+   "max": 34,
+   "weight": 900,
+   "fontRole": "SLIPS, TAGS",
+   "samples": 3
+  },
+  "cta": {
+   "px": 40,
+   "min": 40,
+   "max": 40,
+   "weight": 900,
+   "fontRole": "SLIPS, TAGS",
+   "samples": 1
+  }
+ }
+}

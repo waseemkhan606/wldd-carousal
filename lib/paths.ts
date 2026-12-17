@@ -14,6 +14,8 @@ export function ensureDataDir(): string {
  */
 export function rebase(p: string | null | undefined): string | null {
   if (!p) return p ?? null;
+  const pk = process.env.BRANDS_DIR ? path.resolve(process.env.BRANDS_DIR) : path.resolve(process.cwd(), "brands");
+  if (p.startsWith(pk + path.sep)) return p; // a brand package in the repo: never moved onto the data folder
   const base = DATA_DIR + path.sep;
   if (p.startsWith(base) || p === DATA_DIR) return p;
   const i = p.lastIndexOf(`${path.sep}brands${path.sep}`);

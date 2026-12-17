@@ -31,3 +31,6 @@ samples/
 .vercel/
 .railway/
 *.log
+
+# per-session undo history of template edits (not part of a brand package)
+brands/*/kit/kit.raw.undo.json

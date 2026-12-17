@@ -233,7 +233,7 @@ export async function upgradeLookbook(lookbookId: number, opts: { furniture?: bo
   const lb = getLookbook(lookbookId); if (!lb?.spec_json) throw new Error("This look book has no spec yet.");
   const a = await analyseLookbook(lb.source_path);
   const spec = reconcileSpec(StyleSpec.parse(JSON.parse(lb.spec_json)), a, opts);
-  const dir = lookbookDir(getBrand(lb.brand_id)!.slug, lb.version);
+  const dir = lb.kit_path ? path.dirname(lb.kit_path) : lookbookDir(getBrand(lb.brand_id)!.slug, lb.version);
   await fs.writeFile(path.join(dir, "anatomy.json"), JSON.stringify(a, null, 1));
   await fs.writeFile(path.join(dir, "spec.json"), JSON.stringify(spec, null, 2));
   db().prepare("UPDATE lookbooks SET spec_json=? WHERE id=?").run(JSON.stringify(spec), lookbookId);
