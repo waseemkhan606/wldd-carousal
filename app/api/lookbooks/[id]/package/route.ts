@@ -13,8 +13,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const brand = getBrand(lb.brand_id)!, zip = new JSZip();
   zip.file("brand.json", JSON.stringify({ name: brand.name, slug: brand.slug, version: lb.version, fidelity: lb.fidelity_score, specEdited: !!lb.spec_user_edited }, null, 2));
   zip.file("spec.json", lb.spec_json);
-  if (fs.existsSync(lb.source_path)) zip.file("source.pdf", fs.readFileSync(lb.source_path));
   const walk = (dir: string, rel: string) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name), r = path.posix.join(rel, e.name); if (e.isDirectory()) walk(p, r); else zip.file(r, fs.readFileSync(p)); } };
-  walk(lb.kit_path, "kit");
+  walk(path.dirname(lb.kit_path), ""); // the whole look book folder: kit/, assets/ (plates, logo), fonts, source.pdf
   return new Response(new Uint8Array(await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" })), { headers: { "content-type": "application/zip" } });
 }
