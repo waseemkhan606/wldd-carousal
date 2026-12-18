@@ -11,12 +11,12 @@ import { api, inr, stream, usd } from "@/lib/client";
 type Platform = "instagram" | "linkedin";
 type SlideImage = { brief: string; file?: string; box?: { x: number; y: number; w: number; h: number }; fit?: "cover" | "contain" };
 type SlotStyle = { font?: string; size?: number; align?: "left" | "center" | "right"; color?: string; weight?: number; italic?: boolean; upper?: boolean; spacing?: number; lineHeight?: number; dx?: number; dy?: number };
-type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: Partial<Record<Platform, Record<string, string>>>; image?: SlideImage; styles?: Record<string, SlotStyle> };
+type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: Partial<Record<Platform, Record<string, string>>>; image?: SlideImage; art?: { svg: string; subject?: string }; styles?: Record<string, SlotStyle> };
 type Detail = {
   carousel: { id: number; brand_id: number; topic: string; language: string; status: string; flags: Record<string, string[]>; copy: { format?: string; slides: SlideCopy[]; captions: Record<Platform, { text: string; hashtags: string[] }>; sources_note?: string; cover?: { considered: number; picked: number; angle?: string; reason: string } } };
   slides: { id: number; idx: number; version: number }[];
   cost: { carousel: { rows: any[]; usd: number; inr: number }; ingest_one_time: { usd: number; inr: number }; ingest_amortised_over_carousels_so_far: { usd: number; inr: number; carousels: number } };
-  kit: { brand: string; fonts?: string[]; archetypes: { id: string; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[] }[] } | null;
+  kit: { brand: string; fonts?: string[]; archetypes: { id: string; art?: boolean; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[] }[] } | null;
 };
 const words = (t: string) => t.replace(/\*(?=\S)([^*\n]*?\S)\*/g, "$1").trim().split(/\s+/).filter(Boolean).length;
 const DL = [["all", "Everything (ZIP)"], ["instagram_pdf", "Instagram PDF"], ["instagram_zip", "Instagram PNGs"], ["linkedin_pdf", "LinkedIn PDF"], ["captions", "Captions"], ["cost", "Cost report"]] as const;
@@ -72,6 +72,13 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
 
   const [styleOpen, setStyleOpen] = useState<string | null>(null);
   const [styleBusy, setStyleBusy] = useState(false);
+  const [artNote, setArtNote] = useState(""), [artBusy, setArtBusy] = useState(false);
+  async function artOp(kind: "redraw" | "remove") {
+    setArtBusy(true);
+    try { await api(`/api/carousels/${id}/slides/${idx}/art`, kind === "redraw" ? { method: "POST", json: { note: artNote } } : { method: "DELETE" }); setArtNote(""); await Promise.all([load(), loadChecklist()]); toast(kind === "redraw" ? "Illustration redrawn" : "Illustration removed"); }
+    catch (e: any) { toast(e.message, "err"); }
+    setArtBusy(false);
+  }
   async function saveStyle(slot: string, style: SlotStyle | null) {
     setStyleBusy(true);
     try { await api(`/api/carousels/${id}/slides/${idx}/style`, { method: "PATCH", json: { slot, style } }); await Promise.all([load(), loadChecklist()]); }
@@ -279,6 +286,15 @@ export default function CarouselPage({ params }: { params: Promise<{ id: string 
                       </div>); })}
                   </div>
                 </section>
+                {arch?.art && <section className="rounded-xl bg-neutral-50 p-3" data-testid="art-panel">
+                  <h2 className="text-sm font-semibold">Illustration <span className="font-normal text-neutral-500">· {slide?.art?.svg ? `drawn for this topic: ${slide.art.subject ?? "custom"}` : "none on this slide"}</span></h2>
+                  <p className="text-xs text-neutral-500">Drawn fresh for the topic, in the brand's style. Redrawing is one small AI call.</p>
+                  <input className={`${input} mt-2`} placeholder='optional, e.g. "make it a ringed planet" or "only two hearts"' value={artNote} onChange={(e) => setArtNote(e.target.value)} />
+                  <div className="mt-2 flex gap-2">
+                    <button className={btnAccent} disabled={artBusy} onClick={() => artOp("redraw")}>{artBusy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{artBusy ? "Drawing…" : slide?.art?.svg ? "Redraw" : "Draw one"}</button>
+                    {slide?.art?.svg && <button className={btnGhost} disabled={artBusy} onClick={() => artOp("remove")}>Remove</button>}
+                  </div>
+                </section>}
                 <section className="rounded-xl bg-neutral-50 p-3">
                   <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Wand2 size={15} />Regenerate this slide</h2>
                   <p className="text-xs text-neutral-500">One small AI call. Only this slide changes.</p>

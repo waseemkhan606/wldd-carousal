@@ -12,7 +12,7 @@ export async function GET(_: NextRequest, { params }: P) {
   const c = getCarousel(Number((await params).id));
   if (!c) return err("Carousel not found", 404);
   let kit: unknown = null;
-  try { const ctx = loadCtx(c.lookbook_id); kit = { archetypes: ctx.manifest.archetypes.map((a) => ({ id: a.id, slots: a.slots })), brand: ctx.spec.brand.name, fonts: [...new Set([...ctx.manifest.families.latin, ...ctx.manifest.families.devanagari])] }; } catch { /* kit gone: the viewer still works read-only */ }
+  try { const ctx = loadCtx(c.lookbook_id); kit = { archetypes: ctx.manifest.archetypes.map((a) => ({ id: a.id, slots: a.slots, art: !!a.art })), brand: ctx.spec.brand.name, fonts: [...new Set([...ctx.manifest.families.latin, ...ctx.manifest.families.devanagari])] }; } catch { /* kit gone: the viewer still works read-only */ }
   return NextResponse.json({ carousel: c, slides: listSlides(c.id), cost: costReport(c), kit });
 }
 export async function DELETE(_: NextRequest, { params }: P) {

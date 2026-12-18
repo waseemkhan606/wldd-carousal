@@ -26,7 +26,7 @@ export function cleanSlotStyle(raw: unknown, fonts: string[]): SlotStyle {
   const dy = num("dy", -600, 600); if (dy !== undefined) out.dy = Math.round(dy);
   return out;
 }
-export type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: { instagram?: Record<string, string>; linkedin?: Record<string, string> }; image?: SlideImage; styles?: Record<string, SlotStyle> };
+export type SlideCopy = { idx: number; archetype: string; slots: Record<string, string>; overrides?: { instagram?: Record<string, string>; linkedin?: Record<string, string> }; image?: SlideImage; art?: { svg: string; subject?: string }; styles?: Record<string, SlotStyle> };
 /** The slides that still wait for their picture. */
 export const imagesPending = (copy: { slides: SlideCopy[] } | null | undefined): number[] => (copy?.slides ?? []).filter((s) => s.image && !s.image.file).map((s) => s.idx);
 export type Captions = { instagram: { text: string; hashtags: string[] }; linkedin: { text: string; hashtags: string[] } };

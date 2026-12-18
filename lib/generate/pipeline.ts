@@ -17,6 +17,7 @@ import { reviewCompliance, evaluateChecklist } from "./checklist";
 import { ensureGuidelines } from "../ingest/guidelines";
 import { llmCall } from "../llm/router";
 import { loadImage, defaultBox, mergeImage } from "./images";
+import { ensureArt, artSpecOf, drawArt } from "./art";
 
 export type Progress = (stage: string, detail?: string) => void;
 /** The researched facts of each carousel made in this process, so a repair rewrite stays inside them. */
@@ -41,18 +42,20 @@ async function renderPair(ctx: Ctx, dir: string, s: SlideCopy, total: number, ca
   const png: Partial<Record<PlatformId, Buffer>> = {}, info: Partial<Record<PlatformId, RenderInfo>> = {};
   const kinds = Object.fromEntries((ctx.manifest.archetypes.find((a) => a.id === s.archetype)?.slots ?? []).map((x) => [x.name, x.kind]));
   const issues: Issue[] = [];
+  await ensureArt(ctx, dir, s);
+  const artSpec = artSpecOf(ctx, s.archetype), art = s.art?.svg && artSpec ? { svg: s.art.svg, box: artSpec.box } : undefined;
   let image: Parameters<typeof renderSlide>[0]["image"];
   if (s.image?.file) { // the owner's picture: laid out once (largest free area by default), then the same on both platforms
     const li = await loadImage(dir, s.image);
     if (li) {
-      if (!s.image.box) { const probe = await renderSlide({ styles: s.styles, kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, "instagram"), polish: true, caps, vars: { idx: s.idx, total, handle: handleFor(ctx, "instagram"), brand: ctx.spec.brand.name } }); s.image.box = defaultBox(probe.diag, ctx.manifest.margins, li.w / li.h); }
+      if (!s.image.box) { const probe = await renderSlide({ styles: s.styles, kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, "instagram"), polish: true, caps, art, vars: { idx: s.idx, total, handle: handleFor(ctx, "instagram"), brand: ctx.spec.brand.name } }); s.image.box = defaultBox(probe.diag, ctx.manifest.margins, li.w / li.h); }
       image = { dataUrl: li.dataUrl, box: s.image.box, fit: s.image.fit ?? "cover" };
     } else issues.push({ idx: s.idx, platform: "both", msg: "the picture file for this slide is missing: upload it again" });
   }
   const inputs = (p: PlatformId) => JSON.stringify([slotsFor(s, p), handleFor(ctx, p)]);
   for (const p of PLATFORM_IDS) {
     if (p === "linkedin" && inputs("linkedin") === inputs("instagram")) { png.linkedin = png.instagram; info.linkedin = info.instagram; continue; }
-    const r = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, p), polish: true, caps, image, styles: s.styles, vars: { idx: s.idx, total, handle: handleFor(ctx, p), brand: ctx.spec.brand.name } });
+    const r = await renderSlide({ kitDir: ctx.kitDir, manifest: ctx.manifest, archetypeId: s.archetype, slots: slotsFor(s, p), polish: true, caps, image, art, styles: s.styles, vars: { idx: s.idx, total, handle: handleFor(ctx, p), brand: ctx.spec.brand.name } });
     png[p] = r.png;
     info[p] = { slots: Object.fromEntries(Object.entries(r.diag.slots).map(([n, x]) => [n, { kind: kinds[n] ?? "", ff: x.ff ?? "", color: x.color ?? "", size: x.size, bg: x.bg ?? "", bd: x.bd ?? "" }])), furniture: r.diag.furniture, furnitureMisplaced: r.diag.furnitureMisplaced, collisions: r.diag.collisions, rootBg: r.diag.rootBg ?? "" };
     for (const prob of r.problems) {
@@ -323,6 +326,19 @@ export async function setSlideStyle(carouselId: number, idx: number, slot: strin
   if (style === null) delete styles[slot];
   else { const c = cleanSlotStyle(style, [...ctx.manifest.families.latin, ...ctx.manifest.families.devanagari]); if (Object.keys(c).length) styles[slot] = c; else delete styles[slot]; }
   if (Object.keys(styles).length) s.styles = styles; else delete s.styles;
+  copy.slides[k] = s;
+  return rerenderSlide(carouselId, ctx, carousel.language, copy, s);
+}
+
+/** Redraw this slide's topic illustration (optionally with an instruction), or take it away. The only model call here is the drawing itself. */
+export async function setSlideArt(carouselId: number, idx: number, op: { redraw: true; note?: string } | { remove: true }) {
+  const { carousel, ctx } = loadCtxForCarousel(carouselId);
+  const copy = carousel.copy!, k = copy.slides.findIndex((s) => s.idx === idx);
+  if (k < 0) throw new Error("Slide not found");
+  const s: SlideCopy = JSON.parse(JSON.stringify(copy.slides[k]));
+  if (!artSpecOf(ctx, s.archetype)) throw new Error("This template has no illustration area.");
+  if ("remove" in op) s.art = { svg: "", subject: "removed" };
+  else { const a = await drawArt(ctx, { carouselId, topic: carousel.topic, lang: carousel.language, slide: s, note: op.note?.trim().slice(0, 400) || undefined, previous: op.note?.trim() ? s.art?.svg : undefined }); s.art = { svg: a.svg, subject: a.subject }; }
   copy.slides[k] = s;
   return rerenderSlide(carouselId, ctx, carousel.language, copy, s);
 }

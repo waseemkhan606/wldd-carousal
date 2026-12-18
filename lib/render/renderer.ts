@@ -80,6 +80,7 @@ export type RenderInput = {
   caps?: Record<string, number>; // per-slot font-size ceilings (consistent type size across a carousel)
   styles?: Record<string, import("../db/carousels").SlotStyle>; // owner's typography overrides per slot (font, size, alignment, colour, nudge)
   image?: { dataUrl: string; box: { x: number; y: number; w: number; h: number }; fit: "cover" | "contain" }; // a picture the owner supplied, laid over the artwork and under the text
+  art?: { svg: string; box: { x: number; y: number; w: number; h: number } }; // this topic's illustration (checked SVG), above the artwork and under everything else
   polish?: boolean; // generation-time typography (balanced headlines, no orphans); off at ingest so kits are measured against the reference as-is
 };
 
@@ -102,6 +103,16 @@ export function renderSlide(inp: RenderInput): Promise<RenderResult> {
     );
     const problems = diagnosticsToProblems(diag, a.slots.filter((s) => !s.optional).map((s) => s.name));
     renderStats.renders++; renderStats.integrityChecks += Object.keys(diag.slots).length; renderStats.integrityFailures += problems.filter((p) => p.startsWith("TEXT_INTEGRITY")).length;
+    if (inp.art) {
+      await page.evaluate((ar) => {
+        const root = document.getElementById("root")!, slide = root.firstElementChild as HTMLElement | null; if (!slide) return;
+        const el = document.createElement("div"); el.setAttribute("data-topic-art", "1");
+        el.style.cssText = `position:absolute;left:${ar.box.x}px;top:${ar.box.y}px;width:${ar.box.w}px;height:${ar.box.h}px;overflow:hidden;pointer-events:none`;
+        el.innerHTML = ar.svg;
+        const plate = Array.from(slide.children).find((c) => c.tagName === "IMG");
+        if (plate) plate.after(el); else slide.prepend(el);
+      }, inp.art);
+    }
     if (inp.image) {
       await page.evaluate(async (im) => {
         const root = document.getElementById("root")!, slide = root.firstElementChild as HTMLElement | null; if (!slide) return;

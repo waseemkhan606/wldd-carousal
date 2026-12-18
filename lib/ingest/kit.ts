@@ -16,7 +16,7 @@ export type KitOutput = z.infer<typeof KitOutput>;
 
 export type KitManifest = {
   promptVersion: string;
-  archetypes: { id: string; file: string; background_token: string; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[]; sample_slots: Record<string, string> }[];
+  archetypes: { id: string; file: string; background_token: string; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[]; sample_slots: Record<string, string>; art?: { box: { x: number; y: number; w: number; h: number }; brief: string; ref?: string } }[];
   families: { latin: string[]; devanagari: string[] };
   furniture: Record<string, string>; // what -> position, checked after render
   margins: { top: number; right: number; bottom: number; left: number };
