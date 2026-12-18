@@ -389,13 +389,6 @@
           "max_words": 25,
           "max_chars": 150,
           "optional": false
-        },
-        {
-          "name": "stamp_text",
-          "kind": "stamp_text",
-          "max_words": 5,
-          "max_chars": 28,
-          "optional": true
         }
       ],
       "source_page": 6

@@ -1,320 +1,312 @@
 {
- "promptVersion": "skeleton-1",
- "vars": {
-  "colors": {
-   "--c-colour-1": "#E4232B",
-   "--c-colour-2": "#FFD21F",
-   "--c-colour-3": "#1E62B0",
-   "--c-colour-4": "#141414",
-   "--c-colour-5": "#F8F2E2"
+  "promptVersion": "skeleton-1",
+  "vars": {
+    "colors": {
+      "--c-colour-1": "#E4232B",
+      "--c-colour-2": "#FFD21F",
+      "--c-colour-3": "#1E62B0",
+      "--c-colour-4": "#141414",
+      "--c-colour-5": "#F8F2E2"
+    },
+    "fonts": {
+      "--font-headlines-numbers": "\"Anton\", \"Teko\"",
+      "--font-slips-tags": "\"Archivo Black\", \"Hind\"",
+      "--font-body": "\"Archivo\", \"Hind\"",
+      "--font-devanagari": "\"Teko\", \"Teko\""
+    }
   },
-  "fonts": {
-   "--font-headlines-numbers": "\"Anton\", \"Teko\"",
-   "--font-slips-tags": "\"Archivo Black\", \"Hind\"",
-   "--font-body": "\"Archivo\", \"Hind\"",
-   "--font-devanagari": "\"Teko\", \"Teko\""
-  }
- },
- "families": {
-  "latin": [
-   "Anton",
-   "Archivo Black",
-   "Archivo",
-   "Teko"
-  ],
-  "devanagari": [
-   "Teko",
-   "Hind"
+  "families": {
+    "latin": [
+      "Anton",
+      "Archivo Black",
+      "Archivo",
+      "Teko"
+    ],
+    "devanagari": [
+      "Teko",
+      "Hind"
+    ]
+  },
+  "furniture": {
+    "Paper slip tag": "top-left",
+    "Slide count": "top-right",
+    "Crest logo on black disc": "bottom-right"
+  },
+  "margins": {
+    "top": 21,
+    "right": 58,
+    "bottom": 10,
+    "left": 39
+  },
+  "archetypes": [
+    {
+      "id": "ek-number",
+      "file": "archetypes/ek-number.html",
+      "background_token": "colour-2",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "optional": true,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "number",
+          "kind": "number",
+          "optional": true,
+          "max_words": 1,
+          "max_chars": 5
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "optional": false,
+          "max_words": 5,
+          "max_chars": 20
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "optional": false,
+          "max_words": 20,
+          "max_chars": 120
+        },
+        {
+          "name": "tag_2",
+          "kind": "tag",
+          "optional": false,
+          "max_words": 7,
+          "max_chars": 27
+        },
+        {
+          "name": "body_2",
+          "kind": "body",
+          "optional": false,
+          "max_words": 28,
+          "max_chars": 174
+        }
+      ],
+      "sample_slots": {
+        "tag": "",
+        "number": "",
+        "headline": "3 DIL.",
+        "body": "NEELA KHOON. OCTOPUS KA.",
+        "tag_2": "EK NUMBER · SAMUNDAR",
+        "body_2": "Do dil gills mein khoon pump karte hain, teesra poore body mein. Khoon neela, kyunki copper-based hai."
+      }
+    },
+    {
+      "id": "guess-karo",
+      "file": "archetypes/guess-karo.html",
+      "background_token": "colour-3",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "optional": false,
+          "max_words": 2,
+          "max_chars": 15
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "optional": false,
+          "max_words": 9,
+          "max_chars": 48
+        },
+        {
+          "name": "option_a",
+          "kind": "body",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "option_b",
+          "kind": "body",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "option_c",
+          "kind": "body",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "option_d",
+          "kind": "body",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "cta",
+          "kind": "cta",
+          "optional": true,
+          "max_words": 4,
+          "max_chars": 25
+        },
+        {
+          "name": "tag_2",
+          "kind": "tag",
+          "optional": true,
+          "max_words": 13,
+          "max_chars": 53
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "optional": false,
+          "max_words": 5,
+          "max_chars": 33
+        }
+      ],
+      "sample_slots": {
+        "tag": "GUESS KARO",
+        "headline": "BIJLI SOORAJ SE KITNI GARAM?",
+        "option_a": "5 GUNA",
+        "option_b": "2 GUNA",
+        "option_c": "BARABAR",
+        "option_d": "100 GUNA",
+        "cta": "",
+        "tag_2": "",
+        "body": "JAWAB COMMENTS MEIN"
+      }
+    },
+    {
+      "id": "breakdown-cover",
+      "file": "archetypes/breakdown-cover.html",
+      "background_token": "colour-1",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "optional": false,
+          "max_words": 8,
+          "max_chars": 30
+        },
+        {
+          "name": "cta",
+          "kind": "cta",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 15
+        },
+        {
+          "name": "subhead",
+          "kind": "headline",
+          "optional": false,
+          "max_words": 8,
+          "max_chars": 36
+        }
+      ],
+      "sample_slots": {
+        "tag": "BREAKDOWN · SPACE",
+        "headline": "VENUS PE EK DIN,",
+        "cta": "SWIPE KARO »",
+        "subhead": "EK SAAL SE LAMBA HAI."
+      }
+    },
+    {
+      "id": "breakdown-inside-paper",
+      "file": "archetypes/breakdown-inside-paper.html",
+      "background_token": "colour-5",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "number",
+          "kind": "number",
+          "optional": false,
+          "max_words": 1,
+          "max_chars": 5
+        },
+        {
+          "name": "headline",
+          "kind": "headline",
+          "optional": true,
+          "max_words": 10,
+          "max_chars": 60
+        },
+        {
+          "name": "subhead",
+          "kind": "body",
+          "optional": false,
+          "max_words": 8,
+          "max_chars": 50
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "optional": false,
+          "max_words": 25,
+          "max_chars": 150
+        }
+      ],
+      "sample_slots": {
+        "tag": "BREAKDOWN · SPACE",
+        "number": "243",
+        "headline": "",
+        "subhead": "DIN · EK BAAR GHOOMNE MEIN",
+        "body": "Venus apni axis pe itna dheere ghoomta hai ki ek chakkar mein 243 Earth din lagte hain."
+      }
+    },
+    {
+      "id": "breakdown-inside-blue",
+      "file": "archetypes/breakdown-inside-blue.html",
+      "background_token": "colour-3",
+      "slots": [
+        {
+          "name": "tag",
+          "kind": "tag",
+          "optional": false,
+          "max_words": 3,
+          "max_chars": 20
+        },
+        {
+          "name": "number",
+          "kind": "number",
+          "optional": false,
+          "max_words": 1,
+          "max_chars": 5
+        },
+        {
+          "name": "subhead",
+          "kind": "body",
+          "optional": false,
+          "max_words": 8,
+          "max_chars": 50
+        },
+        {
+          "name": "body",
+          "kind": "body",
+          "optional": false,
+          "max_words": 25,
+          "max_chars": 150
+        }
+      ],
+      "sample_slots": {
+        "tag": "BREAKDOWN · SPACE",
+        "number": "225",
+        "subhead": "DIN · SOORAJ KA EK CHAKKAR",
+        "body": "Sooraj ke charon taraf ek round sirf 225 din ka. Yaani din, saal se bada."
+      }
+    }
   ]
- },
- "furniture": {
-  "Paper slip tag": "top-left",
-  "Slide count": "top-right",
-  "Crest logo on black disc": "bottom-right"
- },
- "margins": {
-  "top": 21,
-  "right": 58,
-  "bottom": 10,
-  "left": 39
- },
- "archetypes": [
-  {
-   "id": "ek-number",
-   "file": "archetypes/ek-number.html",
-   "background_token": "colour-2",
-   "slots": [
-    {
-     "name": "tag",
-     "kind": "tag",
-     "optional": true,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "number",
-     "kind": "number",
-     "optional": true,
-     "max_words": 1,
-     "max_chars": 5
-    },
-    {
-     "name": "headline",
-     "kind": "headline",
-     "optional": false,
-     "max_words": 5,
-     "max_chars": 20
-    },
-    {
-     "name": "body",
-     "kind": "body",
-     "optional": false,
-     "max_words": 20,
-     "max_chars": 120
-    },
-    {
-     "name": "tag_2",
-     "kind": "tag",
-     "optional": false,
-     "max_words": 7,
-     "max_chars": 27
-    },
-    {
-     "name": "body_2",
-     "kind": "body",
-     "optional": false,
-     "max_words": 28,
-     "max_chars": 174
-    }
-   ],
-   "sample_slots": {
-    "tag": "",
-    "number": "",
-    "headline": "3 DIL.",
-    "body": "NEELA KHOON. OCTOPUS KA.",
-    "tag_2": "EK NUMBER · SAMUNDAR",
-    "body_2": "Do dil gills mein khoon pump karte hain, teesra poore body mein. Khoon neela, kyunki copper-based hai."
-   }
-  },
-  {
-   "id": "guess-karo",
-   "file": "archetypes/guess-karo.html",
-   "background_token": "colour-3",
-   "slots": [
-    {
-     "name": "tag",
-     "kind": "tag",
-     "optional": false,
-     "max_words": 2,
-     "max_chars": 15
-    },
-    {
-     "name": "headline",
-     "kind": "headline",
-     "optional": false,
-     "max_words": 9,
-     "max_chars": 48
-    },
-    {
-     "name": "option_a",
-     "kind": "body",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "option_b",
-     "kind": "body",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "option_c",
-     "kind": "body",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "option_d",
-     "kind": "body",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "cta",
-     "kind": "cta",
-     "optional": true,
-     "max_words": 4,
-     "max_chars": 25
-    },
-    {
-     "name": "tag_2",
-     "kind": "tag",
-     "optional": true,
-     "max_words": 13,
-     "max_chars": 53
-    },
-    {
-     "name": "body",
-     "kind": "body",
-     "optional": false,
-     "max_words": 5,
-     "max_chars": 33
-    }
-   ],
-   "sample_slots": {
-    "tag": "GUESS KARO",
-    "headline": "BIJLI SOORAJ SE KITNI GARAM?",
-    "option_a": "5 GUNA",
-    "option_b": "2 GUNA",
-    "option_c": "BARABAR",
-    "option_d": "100 GUNA",
-    "cta": "",
-    "tag_2": "",
-    "body": "JAWAB COMMENTS MEIN"
-   }
-  },
-  {
-   "id": "breakdown-cover",
-   "file": "archetypes/breakdown-cover.html",
-   "background_token": "colour-1",
-   "slots": [
-    {
-     "name": "tag",
-     "kind": "tag",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "headline",
-     "kind": "headline",
-     "optional": false,
-     "max_words": 8,
-     "max_chars": 30
-    },
-    {
-     "name": "cta",
-     "kind": "cta",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 15
-    },
-    {
-     "name": "subhead",
-     "kind": "headline",
-     "optional": false,
-     "max_words": 8,
-     "max_chars": 36
-    }
-   ],
-   "sample_slots": {
-    "tag": "BREAKDOWN · SPACE",
-    "headline": "VENUS PE EK DIN,",
-    "cta": "SWIPE KARO »",
-    "subhead": "EK SAAL SE LAMBA HAI."
-   }
-  },
-  {
-   "id": "breakdown-inside-paper",
-   "file": "archetypes/breakdown-inside-paper.html",
-   "background_token": "colour-5",
-   "slots": [
-    {
-     "name": "tag",
-     "kind": "tag",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "number",
-     "kind": "number",
-     "optional": false,
-     "max_words": 1,
-     "max_chars": 5
-    },
-    {
-     "name": "headline",
-     "kind": "headline",
-     "optional": true,
-     "max_words": 10,
-     "max_chars": 60
-    },
-    {
-     "name": "subhead",
-     "kind": "body",
-     "optional": false,
-     "max_words": 8,
-     "max_chars": 50
-    },
-    {
-     "name": "body",
-     "kind": "body",
-     "optional": false,
-     "max_words": 25,
-     "max_chars": 150
-    },
-    {
-     "name": "stamp_text",
-     "kind": "stamp_text",
-     "optional": true,
-     "max_words": 5,
-     "max_chars": 28
-    }
-   ],
-   "sample_slots": {
-    "tag": "BREAKDOWN · SPACE",
-    "number": "243",
-    "headline": "",
-    "subhead": "DIN · EK BAAR GHOOMNE MEIN",
-    "body": "Venus apni axis pe itna dheere ghoomta hai ki ek chakkar mein 243 Earth din lagte hain.",
-    "stamp_text": ""
-   }
-  },
-  {
-   "id": "breakdown-inside-blue",
-   "file": "archetypes/breakdown-inside-blue.html",
-   "background_token": "colour-3",
-   "slots": [
-    {
-     "name": "tag",
-     "kind": "tag",
-     "optional": false,
-     "max_words": 3,
-     "max_chars": 20
-    },
-    {
-     "name": "number",
-     "kind": "number",
-     "optional": false,
-     "max_words": 1,
-     "max_chars": 5
-    },
-    {
-     "name": "subhead",
-     "kind": "body",
-     "optional": false,
-     "max_words": 8,
-     "max_chars": 50
-    },
-    {
-     "name": "body",
-     "kind": "body",
-     "optional": false,
-     "max_words": 25,
-     "max_chars": 150
-    }
-   ],
-   "sample_slots": {
-    "tag": "BREAKDOWN · SPACE",
-    "number": "225",
-    "subhead": "DIN · SOORAJ KA EK CHAKKAR",
-    "body": "Sooraj ke charon taraf ek round sirf 225 din ka. Yaani din, saal se bada."
-   }
-  }
- ]
 }
