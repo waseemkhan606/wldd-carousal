@@ -103,7 +103,8 @@
           "h": 300
         },
         "brief": "A centred row of 1 to 5 glossy icons that picture the topic of the number (reference: three hearts, the middle one larger and red, the sides blue). If the slide's headline is a count (e.g. '3 DIL'), draw exactly that many icons (max 5). Each icon: thick near-black (colour-4) outline about 6 units, flat fill (colour-1 red or colour-3 blue), a cream (colour-5) highlight arc, and an offset solid shadow shape in the other colour behind it to the lower-right. Sit on a transparent background (the cream band is already there).",
-        "ref": "assets/art-ref/ek-number.png"
+        "ref": "assets/art-ref/ek-number.png",
+        "sample": "assets/art-sample/ek-number.svg"
       }
     },
     {
@@ -194,7 +195,8 @@
           "h": 240
         },
         "brief": "ONE small bold icon, tilted about 10 degrees, that hints at the quiz question's subject (reference: a lightning bolt for a question about electricity). Thick near-black (colour-4) outline about 6 units, flat yellow (colour-2) fill, a simple offset shadow. Nothing else, transparent background.",
-        "ref": "assets/art-ref/guess-karo.png"
+        "ref": "assets/art-ref/guess-karo.png",
+        "sample": "assets/art-sample/guess-karo.svg"
       }
     },
     {
@@ -245,7 +247,8 @@
           "h": 520
         },
         "brief": "ONE big bold glossy hero object that is the visual subject of the topic (e.g. a planet for a space topic, a coin for money, a ball for sport), drawn large and cropped by the bottom-right corner of the slide so it bleeds off the edge. Thick near-black (colour-4) outline about 10 units wide, flat fill from the palette (usually colour-2 yellow, or colour-3/colour-1 against the red ground), a curved cream (colour-5) highlight arc on the upper-left, a halftone-dot shaded crescent (small circles in a pattern, in colour-1 on yellow) on the lower-right, and a slim offset second outline. Keep the upper-left of the canvas fairly empty.",
-        "ref": "assets/art-ref/breakdown-cover.png"
+        "ref": "assets/art-ref/breakdown-cover.png",
+        "sample": "assets/art-sample/breakdown-cover.svg"
       }
     },
     {

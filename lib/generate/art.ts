@@ -2,6 +2,7 @@
 // not to the look book. The template says where the artwork goes and what it looks like; for each carousel the model draws a fresh one
 // for the topic as an SVG, in the look book's own style, and the app checks it before it is ever drawn on a slide.
 import fs from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { llmCall } from "../llm/router";
@@ -46,12 +47,19 @@ export function sanitizeSvg(raw: string, w: number, h: number): string {
   }
   if (inner.slice(pos).trim()) throw new Error("the artwork has text content (no text allowed)");
   if (stack.length) throw new Error("the artwork markup is unbalanced");
-  if (shapes < 3) throw new Error("the artwork is nearly empty");
+  if (shapes < 2) throw new Error("the artwork is nearly empty");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" overflow="hidden">${out.join("")}</svg>`;
 }
 
 const Out = z.object({ subject: z.string().describe("what you drew, in a few words"), svg: z.string().describe("one complete <svg> element, no text, no images") });
 const failed = new Set<string>();
+
+/** The look book's own example drawing for this spot (about its sample topic). Shown in template previews, and given to the model as a style example. */
+export function sampleArt(kitDir: string, manifest: { archetypes: { id: string; art?: { box: ArtBox; sample?: string } }[] }, archetypeId: string): { svg: string; box: ArtBox } | undefined {
+  const a = manifest.archetypes.find((x) => x.id === archetypeId)?.art;
+  if (!a?.sample || !/^[\w./-]+\.svg$/.test(a.sample) || a.sample.includes("..")) return undefined;
+  try { return { svg: sanitizeSvg(readFileSync(path.join(kitDir, "..", a.sample), "utf8"), a.box.w, a.box.h), box: a.box }; } catch { return undefined; }
+}
 export const artSpecOf = (ctx: Ctx, archetype: string) => ctx.manifest.archetypes.find((a) => a.id === archetype)?.art;
 
 async function reference(ctx: Ctx, file?: string): Promise<Buffer | null> {
@@ -63,13 +71,14 @@ async function reference(ctx: Ctx, file?: string): Promise<Buffer | null> {
 export async function drawArt(ctx: Ctx, opts: { carouselId: number; topic: string; lang: Lang; slide: SlideCopy; note?: string; previous?: string }): Promise<{ svg: string; subject: string }> {
   const spec = artSpecOf(ctx, opts.slide.archetype); if (!spec) throw new Error("This template has no artwork area.");
   const { box } = spec, colors = Object.entries(ctx.manifest.vars.colors).map(([k, v]) => `${k.replace(/^--c-/, "")}: ${v}`).join(", ");
-  const ref = await reference(ctx, spec.ref);
+  const ref = await reference(ctx, spec.ref), sample = sampleArt(ctx.kitDir, ctx.manifest, opts.slide.archetype);
   const system = [
     `You are the illustrator for the brand "${ctx.spec.brand.name}". Each post carries one big illustration of ITS OWN topic, drawn in the brand's illustration style.`,
     `You return one SVG. It is checked by code: only shapes are allowed (g, path, circle, ellipse, rect, polygon, polyline, line, defs, gradients, clipPath, pattern, mask). NO text, NO images, NO style or script elements, NO external references. Use fill/stroke attributes directly.`,
     `Canvas: ${box.w}x${box.h} units, viewBox 0 0 ${box.w} ${box.h}. Anything outside the canvas is cut off, so you may bleed shapes past an edge on purpose when the brief says the art bleeds off the slide.`,
     `Colours: use ONLY these brand colours (hex): ${colors}. Never invent other colours.`,
     `Style of this template's artwork: ${spec.brief}`,
+    sample ? `An example drawing for another topic, in the right style (do not reuse its subject, draw the topic's own):\n${sample.svg}` : "",
     ref ? `The attached image shows the look book's own artwork for this spot. Match its drawing style exactly (outline weight, flat fills, offset shadow, highlight, halftone dots). Do NOT copy its subject: draw the subject of the topic given.` : "",
     `Keep it simple and bold: a handful of strong shapes (15 to 60 elements), instantly readable at thumbnail size, no fine detail. Halftone dots are a <pattern> of small circles.`,
   ].filter(Boolean).join("\n");

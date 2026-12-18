@@ -16,7 +16,7 @@ export type KitOutput = z.infer<typeof KitOutput>;
 
 export type KitManifest = {
   promptVersion: string;
-  archetypes: { id: string; file: string; background_token: string; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[]; sample_slots: Record<string, string>; art?: { box: { x: number; y: number; w: number; h: number }; brief: string; ref?: string } }[];
+  archetypes: { id: string; file: string; background_token: string; slots: { name: string; kind: string; optional: boolean; max_words: number; max_chars: number }[]; sample_slots: Record<string, string>; art?: { box: { x: number; y: number; w: number; h: number }; brief: string; ref?: string; sample?: string } }[];
   families: { latin: string[]; devanagari: string[] };
   furniture: Record<string, string>; // what -> position, checked after render
   margins: { top: number; right: number; bottom: number; left: number };
@@ -110,6 +110,8 @@ export async function writeKit(kitDir: string, spec: StyleSpec, kit: KitOutput, 
   await fs.writeFile(path.join(kitDir, "kit.css"), css);
   await fs.writeFile(path.join(kitDir, "kit.source.json"), JSON.stringify(kit));
   await fs.writeFile(path.join(kitDir, "shell.html"), `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="kit.css"><body style="margin:0;background:#fff"><div id="root" style="width:1080px;height:1350px;position:relative;overflow:hidden"></div></body>`);
+  // the artwork areas of a template are set by hand, not by the compiler: keep them across re-compiles (colour, font and guideline edits)
+  const prior: KitManifest | null = await fs.readFile(path.join(kitDir, "manifest.json"), "utf8").then((t) => JSON.parse(t), () => null);
   const manifest: KitManifest = {
     promptVersion, vars: { colors: root.colors, fonts: root.fonts },
     families: { latin: [...new Set(spec.fonts.map((f) => f.google_fonts_family ?? f.family))], devanagari: [...new Set(spec.fonts.map((f) => f.devanagari_pair))] },
@@ -127,7 +129,7 @@ export async function writeKit(kitDir: string, spec: StyleSpec, kit: KitOutput, 
     await fs.writeFile(path.join(kitDir, file), html);
     const sample: Record<string, string> = {};
     for (const s of a.slots) sample[s.name] = k.sample_slots[s.name] ?? (s.optional ? "" : s.name.toUpperCase()); // an optional slot with no sample renders empty, never as a placeholder word
-    manifest.archetypes.push({ id: a.id, file, background_token: a.background_token, slots: a.slots.map((s) => ({ name: s.name, kind: s.kind, optional: s.optional, max_words: s.max_words, max_chars: s.max_chars })), sample_slots: sample });
+    manifest.archetypes.push({ id: a.id, file, background_token: a.background_token, slots: a.slots.map((s) => ({ name: s.name, kind: s.kind, optional: s.optional, max_words: s.max_words, max_chars: s.max_chars })), sample_slots: sample, ...(prior?.archetypes.find((x) => x.id === a.id)?.art ? { art: prior.archetypes.find((x) => x.id === a.id)!.art } : {}) });
   }
   await fs.writeFile(path.join(kitDir, "manifest.json"), JSON.stringify(manifest, null, 1));
   return manifest;

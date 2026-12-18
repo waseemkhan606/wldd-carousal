@@ -52,6 +52,7 @@ async function renderPair(ctx: Ctx, dir: string, s: SlideCopy, total: number, ca
       image = { dataUrl: li.dataUrl, box: s.image.box, fit: s.image.fit ?? "cover" };
     } else issues.push({ idx: s.idx, platform: "both", msg: "the picture file for this slide is missing: upload it again" });
   }
+  if (artSpec && !s.art) issues.push({ idx: s.idx, platform: "both", msg: "the illustration for this topic could not be drawn: open Edit and press Draw one" });
   const inputs = (p: PlatformId) => JSON.stringify([slotsFor(s, p), handleFor(ctx, p)]);
   for (const p of PLATFORM_IDS) {
     if (p === "linkedin" && inputs("linkedin") === inputs("instagram")) { png.linkedin = png.instagram; info.linkedin = info.instagram; continue; }

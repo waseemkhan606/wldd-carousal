@@ -24,6 +24,7 @@ import { buildTypeScale, describeTypeScale, applyTypeScale, auditDetails, typeSp
 import { polishStamps, enforceClearance, clearStaticText, hygieneExempt, hygieneType, alignRows, symmetricColumn, floorTextSizes, addEdgeBands, harmoniseFurniture, enforceBackdropContrast, liftSlots, dedupeFurniture, nowrapPlaceholders, thickenRuledLines, rulerGrid, usesGrid, ruledLineHeights, snapToRuledGrid, leftAlignStray, anchorLeft, balanceVertical } from "./polish";
 import { verticalLines, diffLines, verticalLineOverride, lineOpacity } from "./decor";
 import { renderSlide, type RenderDiag } from "../render/renderer";
+import { sampleArt } from "../generate/art";
 import { lookbookCost } from "../llm/usage";
 import type { Progress } from "./run";
 
@@ -37,7 +38,7 @@ type Rendered = Record<string, { png: Buffer; diag: RenderDiag; problems: string
 async function renderSamples(kitDir: string, manifest: KitManifest, spec: StyleSpec): Promise<Rendered> {
   const out: Rendered = {};
   for (const a of manifest.archetypes) {
-    const r = await renderSlide({ kitDir, manifest, archetypeId: a.id, slots: a.sample_slots, vars: { idx: 1, total: 5, handle: spec.brand.handle ?? "", brand: spec.brand.name } });
+    const r = await renderSlide({ kitDir, manifest, archetypeId: a.id, slots: a.sample_slots, art: sampleArt(kitDir, manifest, a.id), vars: { idx: 1, total: 5, handle: spec.brand.handle ?? "", brand: spec.brand.name } });
     out[a.id] = { png: r.png, diag: r.diag, problems: r.problems };
   }
   return out;

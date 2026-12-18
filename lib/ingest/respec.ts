@@ -8,6 +8,7 @@ import { StyleSpec } from "./spec";
 import { writeKit, type KitOutput } from "./kit";
 import { fetchGoogleFont, fetchDevanagariPair } from "./fonts";
 import { renderSlide } from "../render/renderer";
+import { sampleArt } from "../generate/art";
 import { writeSpecThrough } from "../packages";
 
 const sig = (s: StyleSpec) => JSON.stringify({ a: s.archetypes.map((x) => [x.id, x.background_token, x.slots.map((y) => [y.name, y.kind])]), e: s.elements.map((x) => [x.id, x.enabled !== false]), f: s.layout.fixed_furniture.map((x) => x.what) });
@@ -51,7 +52,7 @@ export async function applySpecEdit(lookbookId: number, input: unknown): Promise
       const manifest = await writeKit(lb.kit_path, next, kit, fontsCss, "edited");
       await fs.mkdir(path.join(lb.kit_path, "previews"), { recursive: true });
       for (const a of manifest.archetypes) {
-        const r = await renderSlide({ kitDir: lb.kit_path, manifest, archetypeId: a.id, slots: a.sample_slots, vars: { idx: 1, total: 5, handle: next.brand.handle ?? "", brand: next.brand.name } });
+        const r = await renderSlide({ kitDir: lb.kit_path, manifest, archetypeId: a.id, slots: a.sample_slots, art: sampleArt(lb.kit_path, manifest, a.id), vars: { idx: 1, total: 5, handle: next.brand.handle ?? "", brand: next.brand.name } });
         await fs.writeFile(path.join(lb.kit_path, "previews", `${a.id}.png`), r.png);
         if (r.problems.some((p) => /^FONT_LOAD/.test(p))) warnings.push(`Font failed to load for ${a.id}: ${r.problems.find((p) => /^FONT_LOAD/.test(p))}`);
       }
