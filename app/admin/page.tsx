@@ -15,7 +15,7 @@ export default function Admin() {
   return (
     <Shell>
       <div className="flex items-center gap-3"><h1 className="text-2xl font-semibold">Admin: brand packages</h1></div>
-      <p className="mt-0.5 text-sm text-neutral-500">Each brand is its own package in <code>brands/</code>, with its own templates and rules. Opens without a login because it only runs on your machine. Add a brand with the CLI, look at its templates and fix them here, then commit and push.</p>
+      <p className="mt-0.5 text-sm text-neutral-500">Each brand is its own package in <code>brands/</code>, with its own templates and rules. Add a brand with the CLI, look at its templates and fix them here, then commit and push.</p>
       {err && <p role="alert" className="mt-4 text-sm text-rose-700">{err}</p>}
       {!data && !err && <Skeleton className="mt-6 h-40" />}
       {data && (

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Wand2 } from "lucide-react";
+import { ArrowLeft, Download, Wand2 } from "lucide-react";
 import Shell from "@/components/Shell";
 import { Badge, ProgressPanel, btnGhost, btnPrimary, input, toast, useProgress } from "@/components/ui";
 import { api, stream } from "@/lib/client";
@@ -17,6 +17,8 @@ export default function Templates() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [edits, setEdits] = useState<{ edits: Edit[]; canUndo: boolean; undoDepth?: number }>({ edits: [], canUndo: false });
   const [instr, setInstr] = useState(""), [target, setTarget] = useState("all"), [working, setWorking] = useState(false), [error, setError] = useState(""), [stamp, setStamp] = useState(Date.now());
+  const [local, setLocal] = useState(true);
+  useEffect(() => { fetch("/api/mode").then((r) => r.json()).then((j) => setLocal(!!j.local)).catch(() => {}); }, []);
   const prog = useProgress();
 
   const load = useCallback(async () => {
@@ -44,7 +46,9 @@ export default function Templates() {
     <Shell>
       <Link href="/admin" className="flex items-center gap-1 text-sm text-neutral-500 hover:text-neutral-900"><ArrowLeft size={15} />Admin</Link>
       <h1 className="mt-2 text-2xl font-semibold">{brand?.name ?? "Templates"}</h1>
-      <p className="text-sm text-neutral-500">Every template of this brand, as it renders. Say what to change and it is changed in the brand&apos;s package (in <code>brands/</code>); commit and push when it looks right.</p>
+      {!local && <div role="note" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">You are on the live site. Template fixes made here apply to users straight away but are kept only until the next deploy. When you are happy, <span className="font-medium">download the package</span> and put it into <code>brands/</code> in the project, then commit and push, so it stays.</div>}
+      <div className="mt-2 flex items-center gap-3">{lb && <a className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-sm hover:bg-white" href={`/api/admin/export/${lb}`}><Download size={14} />Download package</a>}</div>
+      <p className="mt-3 text-sm text-neutral-500">Every template of this brand, as it renders. Say what to change and it is changed in the brand&apos;s package (in <code>brands/</code>); commit and push when it looks right.</p>
 
       <div className="card mt-5 p-4" data-testid="kit-edit">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Wand2 size={15} />Fix a template</h2>
